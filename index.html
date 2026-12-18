@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Undercroft</title>
+<link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@700&family=Rubik:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-database-compat.js"></script>
+<script>
+/* ================================================================
+   PASTE YOUR FIREBASE CONFIG HERE (from Project settings > Your apps).
+   Leave it as null to play in local test mode (several tabs, one browser).
+   ================================================================ */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCQOHnPrq-sR4OR25NlkSVeCbF1y4wqkxw",
+  authDomain: "undercroft-d62fa.firebaseapp.com",
+  databaseURL: "https://undercroft-d62fa-default-rtdb.firebaseio.com",
+  projectId: "undercroft-d62fa",
+  storageBucket: "undercroft-d62fa.firebasestorage.app",
+  messagingSenderId: "234039882547",
+  appId: "1:234039882547:web:94d71fe857d48088320446"
+};
+</script>
+<style>
+:root{color-scheme:dark;--bg:#121a18;--panel:#1b2522;--line:#2c3a35;--ink:#ece6d8;--dim:#9fa9a2;--f1:#3b4741;--f2:#343f3a;--red:#ff5a3c;--gold:#e6c35c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg)}
+[hidden]{display:none!important}
+body{color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding-block:24px 48px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px;margin-bottom:18px}
+h1{font:700 46px/1.05 'Grenze Gotisch',Georgia,serif;margin:0}
+h2{font:700 30px/1.1 'Grenze Gotisch',Georgia,serif;margin:0 0 6px}
+h3{font:700 22px/1.1 'Grenze Gotisch',Georgia,serif;margin:0}
+.goal{color:var(--dim);margin:0}
+.banner{background:#2a2414;border:1px solid #5a4a1f;color:#e9dcb2;border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:14px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;display:grid;gap:14px;max-width:560px}
+label{display:grid;gap:6px;color:var(--dim);font-size:14px}
+input,select{font:16px Rubik,sans-serif;background:#131b19;color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+input:focus,select:focus{outline:none;border-color:#ece6d8}
+.code{font:700 52px/1 'Grenze Gotisch',Georgia,serif;letter-spacing:.06em}
+.seats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.seat{border:2px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:6px}
+.seat b{color:var(--hc)}
+.seat small{color:var(--dim)}
+.game{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.game{grid-template-columns:minmax(0,1fr)}}
+.left{display:grid;gap:14px}
+.wl{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.wl small{color:var(--dim);font-size:14px}
+.timer{font-weight:600;color:var(--ink)}
+.timer.low{color:var(--red)}
+.bw{position:relative;aspect-ratio:9/6;border-radius:10px;overflow:hidden;box-shadow:0 0 0 6px #0b100f,0 24px 40px #0009;background:#000}
+#board{position:absolute;inset:0;display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(6,1fr)}
+.t{position:relative;background:var(--f1);border:0;padding:0;margin:0;color:inherit;font:inherit}
+.t.alt{background:var(--f2)}
+.t.exit{background:linear-gradient(90deg,#4a4630,#5d5636)}
+.t.wall{background:linear-gradient(165deg,#2b3631,#0a0e0d 75%);box-shadow:inset 0 3px 0 #46554e}
+.t.pit{background:radial-gradient(circle at 50% 40%,#000 50%,#1a130d 95%)}
+.t.deep{background:radial-gradient(circle at 50% 40%,#05030c 40%,#1d1430 100%)}
+.t.built{background:repeating-linear-gradient(0deg,#7a5634 0 9px,#5e4026 9px 11px);box-shadow:inset 0 0 0 2px #3a2614}
+.t.relic{background:repeating-linear-gradient(90deg,#b99a3e 0 9px,#8d7428 9px 11px);box-shadow:inset 0 0 0 2px #4a3c12}
+.t.door::before,.t.shrine::before{position:absolute;inset:0;display:grid;place-items:center;font:600 11px Rubik,sans-serif;color:#cfd8d2;opacity:.75}
+.t.door::before{content:"door"}
+.t.shrine::before{content:"shrine";color:var(--gold)}
+.t.hot{box-shadow:inset 0 0 0 999px #ff5a3c55}
+.t.warn{box-shadow:inset 0 0 0 999px #ff5a3c22}
+.t.tgt{cursor:pointer}
+.t.tgt::after{content:"";position:absolute;inset:34%;border-radius:50%;border:3px solid var(--hc)}
+.t.tgt:hover::after,.t.tgt:focus-visible::after{background:var(--hc)}
+.t.pv::after{content:"";position:absolute;inset:6%;border-radius:4px;background:var(--hc);opacity:.55}
+.t.pvbad::after{content:"";position:absolute;inset:6%;border-radius:4px;background:var(--red);opacity:.45}
+.tok{position:absolute;inset:14%;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:clamp(12px,2vw,20px);color:#141a18;box-shadow:0 5px 0 #0007,inset 0 -4px 0 #0003;z-index:1}
+svg#ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.mural{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;background:#211d14;border:1px solid #4a3f22;border-radius:12px;padding:12px 14px}
+.mural p{margin:2px 0 0;color:#c9bf9f;font-size:14px}
+.mg{display:grid;grid-template-columns:repeat(9,14px);grid-template-rows:repeat(6,14px);gap:2px}
+.mg i{background:#3a3424}
+.mg i.b{background:#14101e}
+.mg i.y{background:var(--gold)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:14px}
+#tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+button{cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.tab{background:#131b19;border:2px solid var(--line);border-radius:10px;color:var(--ink);padding:8px 10px;text-align:left;min-height:56px;font:inherit}
+.tab b{display:block;color:var(--hc)}
+.tab small{color:var(--dim);font-size:13px}
+.tab.on{border-color:var(--hc)}
+.tab:disabled{opacity:.55;cursor:default}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.card{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;text-align:left;background:#131b19;border:2px solid var(--line);border-radius:10px;padding:10px;color:var(--ink);font:inherit;min-height:64px}
+.card.on{border-color:var(--hc);background:#1f2b28}
+.card.gold{border-color:#6b5a26}
+.card:disabled{opacity:.5;cursor:default}
+.card small{display:block;color:var(--dim);font-size:13px;line-height:1.35}
+.mini{display:grid;grid-template-columns:repeat(4,9px);grid-template-rows:repeat(4,9px);gap:1px}
+.mini i{background:#2a3632}
+.mini i.yes{background:var(--hc)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.big{background:var(--hc,#ece6d8);color:#141a18;border:0;border-radius:10px;padding:12px 18px;font:600 16px Rubik,sans-serif;min-height:44px}
+.big:disabled{opacity:.35;cursor:default}
+.ghost{background:none;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:10px 14px;font:inherit;min-height:44px}
+.end{text-align:center;padding:18px 8px;display:grid;gap:10px;justify-items:center}
+.end p,.hint,.muted{margin:0;color:var(--dim)}
+#log{list-style:none;margin:0;padding:0;display:grid;gap:10px;max-height:220px;overflow:auto;font-size:14px}
+#log b{display:block;color:var(--dim);font-weight:600}
+#log span{display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Undercroft</h1><p class="goal">Two wings, one escape.</p></header>
+  <div id="banner" class="banner" hidden></div>
+
+  <section id="home" class="box" hidden>
+    <label>Your name<input id="name" maxlength="16" autocomplete="nickname"></label>
+    <button id="create" class="big">Create a room</button>
+    <div class="row"><input id="joincode" maxlength="4" placeholder="Room code" style="text-transform:uppercase;flex:1"><button id="join" class="ghost">Join</button></div>
+    <p id="homeerr" class="muted"></p>
+  </section>
+
+  <section id="lobby" class="box" hidden>
+    <div><p class="muted">Room code</p><div id="code" class="code"></div><p class="muted">Friends open this page and enter the code, or use this link: <span id="link"></span></p></div>
+    <div id="seats" class="seats"></div>
+    <p class="muted">Claim one hero each. Testing with fewer people? One person can claim several.</p>
+    <label id="timerwrap">Turn timer<select id="timer"><option value="0">Off</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="45">45 seconds</option></select></label>
+    <button id="start" class="big">Start the delve</button>
+    <p id="lobbynote" class="muted"></p>
+  </section>
+
+  <section id="play" hidden>
+    <div class="game">
+      <div class="left">
+        <div class="wl"><h3 id="wname"></h3><small id="wnote"></small></div>
+        <div class="bw"><div id="board"></div><svg id="ov" viewBox="0 0 9 6"></svg></div>
+        <div id="mural"></div>
+      </div>
+      <section class="panel">
+        <div id="tabs"></div>
+        <div id="hand"></div>
+        <ol id="log"></ol>
+      </section>
+    </div>
+  </section>
+</div>
+
+<script>
+{
+/* ---------- network: Firebase, or a local stand-in using tabs of one browser ---------- */
+const LOCAL=!FIREBASE_CONFIG||location.search.includes('local');
+let net;
+if(!LOCAL){
+  firebase.initializeApp(FIREBASE_CONFIG);const db=firebase.database();
+  net={watch(c,cb){const r=db.ref('rooms/'+c),f=s=>cb(s.val());r.on('value',f);return()=>r.off('value',f)},
+       update:(c,u)=>db.ref('rooms/'+c).update(u),
+       get:c=>db.ref('rooms/'+c).get().then(s=>s.val())};
+}else{
+  const bc='BroadcastChannel' in window?new BroadcastChannel('undercroft'):null,subs={},key=c=>'uc-room-'+c;
+  const read=c=>{try{return JSON.parse(localStorage.getItem(key(c)))}catch(e){return null}};
+  const fire=(c,o)=>(subs[c]||[]).forEach(f=>f(o));
+  if(bc)bc.onmessage=e=>fire(e.data,read(e.data));
+  net={watch(c,cb){(subs[c]=subs[c]||[]).push(cb);cb(read(c));return()=>{subs[c]=subs[c].filter(f=>f!==cb)}},
+    update(c,u){const o=read(c)||{};for(const[p,v]of Object.entries(u)){const ks=p.split('/');let t=o;ks.slice(0,-1).forEach(k=>t=t[k]=t[k]||{});if(v==null)delete t[ks[ks.length-1]];else t[ks[ks.length-1]]=v}
+      try{localStorage.setItem(key(c),JSON.stringify(o))}catch(e){}if(bc)bc.postMessage(c);fire(c,o);return Promise.resolve()},
+    get:c=>Promise.resolve(read(c))};
+}
+const store=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);sessionStorage.setItem(k,v)}catch(e){return null}};
+const keep=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+const uid=store('uc-uid')||(()=>{const u=Math.random().toString(36).slice(2,10);store('uc-uid',u);return u})();
+
+/* ---------- game rules (same as the hot-seat prototype) ---------- */
+const MAPS={E:["..Doxx.o.","...oxx.o.","..#oxx...",".S.oxx.o.","...oxx.o.","...oxx#o."],W:["..Doxx...","...oxx.o.",".#.oxx.o.","...oxx.o.",".S.oxx.o.","...oxx#o."]};
+const WARD={E:[[4,1],[4,2],[4,3],[4,4],[5,4]],W:[[4,0],[4,1],[4,2],[5,2],[5,3]]};
+const OFFER={E:['Y5','L5','N5'],W:['L5','P5','N5']};
+const NAME={E:'East',W:'West'},OTHER={E:'W',W:'E'};
+const W=9,H=6,WALK=3;
+const PIECES={duo:[[0,0],[1,0]],i3:[[0,0],[1,0],[2,0]],l3:[[0,0],[1,0],[0,1]],i4:[[0,0],[1,0],[2,0],[3,0]],l4:[[0,0],[0,1],[0,2],[1,2]],t4:[[0,0],[1,0],[2,0],[1,1]],s4:[[1,0],[2,0],[0,1],[1,1]],o4:[[0,0],[1,0],[0,1],[1,1]],
+  L5:[[0,0],[0,1],[0,2],[0,3],[1,3]],N5:[[0,0],[0,1],[0,2],[1,2],[1,3]],Y5:[[0,0],[0,1],[0,2],[0,3],[1,1]],P5:[[0,0],[1,0],[0,1],[1,1],[0,2]]};
+const RELIC=k=>k.length==2&&k[1]=='5';
+const BAG=['duo','duo','i3','i3','l3','l3','i4','l4','l4','t4','s4','o4'];
+const HEROES=[['Ash','#5ec8f0','E',1,1],['Bram','#f2c14e','E',1,4],['Cole','#c58cf2','W',1,1],['Dara','#ff9a6b','W',1,3]];
+const O4=[[1,0],[-1,0],[0,1],[0,-1]];
+let S=null;
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const inb=(x,y)=>x>=0&&y>=0&&x<W&&y<H;
+const G=w=>S.g[w];
+const solid=(w,x,y)=>inb(x,y)&&'.DSb'.includes(G(w)[y][x])||inb(x,y)&&G(w)[y][x]=='R';
+const live=()=>S.h.filter(h=>h.alive);
+const hAt=(w,x,y)=>S.h.find(h=>h.alive&&h.w==w&&h.x==x&&h.y==y);
+const tile=(w,ch)=>{for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(G(w)[y][x]==ch)return[x,y]};
+function shape(k,rot){
+  let c=PIECES[k].map(p=>[...p]);
+  for(let i=0;i<rot;i++)c=c.map(([x,y])=>[-y,x]);
+  const mx=Math.min(...c.map(p=>p[0])),my=Math.min(...c.map(p=>p[1]));
+  return c.map(([x,y])=>[x-mx,y-my]).sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
+}
+const placeAt=(cells,x,y)=>cells.map(([a,b])=>[a-cells[0][0]+x,b-cells[0][1]+y]);
+const touches=(w,cs)=>cs.some(([x,y])=>O4.some(([a,b])=>solid(w,x+a,y+b)));
+const fits=(w,cs,relic)=>cs.every(([x,y])=>inb(x,y)&&(relic?'oxw':'o').includes(G(w)[y][x]))&&touches(w,cs);
+const sealed=(w,cs)=>{const s=new Set(WARD[w].map(c=>c+''));return cs.length==s.size&&cs.every(c=>s.has(c+''))};
+const normals=h=>h.hand.filter(k=>!RELIC(k)).length;
+const pop=()=>{if(!S.bag.length)S.bag=shuf([...BAG]);return S.bag.pop()};
+function draw(h){while(normals(h)<3)h.hand.push(pop())}
+function freshState(){
+  S={round:1,over:'',log:[],bag:shuf([...BAG]),deadline:0,
+    g:{E:MAPS.E.map(r=>r.split('')),W:MAPS.W.map(r=>r.split(''))},
+    h:HEROES.map(([name,c,w,x,y])=>({name,c,w,x,y,to:null,alive:true,hand:[],plan:null,stuck:0,offer:null}))};
+  ['E','W'].forEach(w=>WARD[w].forEach(([x,y])=>S.g[w][y][x]='w'));
+  S.h.forEach(draw);
+}
+const collapseCol=r=>r>=4&&(r-4)%2==0?(r-4)/2:-1;
+const view=h=>h.w=='C'?h.to:h.w;
+function reach(h){
+  const d={[h.x+','+h.y]:0},q=[[h.x,h.y]];
+  while(q.length){const[x,y]=q.shift(),k=d[x+','+y];if(k==WALK)continue;O4.forEach(([a,b])=>{const nx=x+a,ny=y+b,key=nx+','+ny;if(solid(h.w,nx,ny)&&!(key in d)){d[key]=k+1;q.push([nx,ny])}})}
+  return d;
+}
+function note(w,t){S.cur[w].push(t)}
+function resolve(){
+  S.cur={E:[],W:[]};
+  const H2=live();
+  H2.forEach(h=>{if(!h.plan&&h.w!='C')note(h.w,`${h.name} hesitated and did nothing.`);if(h.plan?.type=='place')h.plan.k=h.hand[h.plan.slot]});
+  ['E','W'].forEach(w=>{
+    const hs=H2.filter(h=>h.w==w),claims={};
+    hs.forEach(h=>{if(h.plan?.type=='place')h.plan.cells.forEach(c=>{claims[c]=(claims[c]||0)+1})});
+    hs.forEach(h=>{if(h.plan?.type!='place')return;const p=h.plan,rel=RELIC(p.k);
+      if(p.cells.some(c=>claims[c]>1))return note(w,`${h.name}'s piece overlapped another and shattered.`);
+      if(!fits(w,p.cells,rel))return note(w,`${h.name}'s piece had nothing to hold on to and fell.`);
+      if(rel){if(sealed(w,p.cells)){p.cells.forEach(([x,y])=>G(w)[y][x]='R');note(w,`${h.name} set the relic into the seal. It holds!`)}else note(w,`${h.name}'s relic didn't match the seal and crumbled.`);return}
+      p.cells.forEach(([x,y])=>G(w)[y][x]='b');note(w,`${h.name} placed a ${p.cells.length}-tile piece.`)});
+    const mv=hs.filter(h=>h.plan?.type=='move'&&(h.plan.x!=h.x||h.plan.y!=h.y));
+    mv.forEach(h=>{h.dest=null;if(!((h.plan.x+','+h.plan.y) in reach(h)))note(w,`${h.name} found no path and stayed put.`);else h.dest=[h.plan.x,h.plan.y]});
+    const bump=mv.filter(h=>h.dest&&mv.some(o=>o!==h&&o.dest&&o.dest+''==h.dest+''));
+    bump.forEach(h=>{h.dest=null;note(w,`${h.name} collided with a teammate and stayed put.`)});
+    mv.forEach(h=>{if(h.dest&&hs.some(o=>o!==h&&!o.dest&&o.x==h.dest[0]&&o.y==h.dest[1])){h.dest=null;note(w,`${h.name} was blocked by a teammate.`)}});
+    mv.forEach(h=>{if(h.dest){h.x=h.dest[0];h.y=h.dest[1]}delete h.dest});
+    hs.forEach(h=>{if(h.plan?.type=='relic'){h.hand.push(h.plan.k);note(w,`${h.name} took a relic from the shrine.`)}});
+    hs.forEach(h=>{if(h.plan?.type=='run'){h.w='C';h.to=OTHER[w];h.offer=[pop(),pop()];note(w,`${h.name} ran into the corridor.`)}});
+  });
+  ['E','W'].forEach(w=>{const c=collapseCol(S.round);if(c<0||c>=W)return;
+    for(let y=0;y<H;y++)if(G(w)[y][c]!='#')G(w)[y][c]='o';
+    H2.forEach(h=>{if(h.w==w&&h.x==c){h.alive=false;note(w,`The floor gave way under ${h.name}.`)}});
+    note(w,`Column ${c+1} collapsed.`)});
+  H2.forEach(h=>{if(h.w=='C'&&h.plan?.type=='draft'){
+    const w=h.to,d=tile(w,'D')||[2,0];let best=null;
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(solid(w,x,y)&&!hAt(w,x,y)){const dd=Math.abs(x-d[0])+Math.abs(y-d[1]);if(!best||dd<best[0])best=[dd,x,y]}
+    if(!best){h.alive=false;note(w,`${h.name} found no floor left to step onto.`);return}
+    h.hand.push(h.plan.k);h.w=w;h.x=best[1];h.y=best[2];h.to=null;h.offer=null;h.stuck=3;note(w,`${h.name} burst in from the corridor.`)}});
+  H2.forEach(h=>{if(h.plan?.type=='place')h.hand.splice(h.plan.slot,1);if(h.stuck)h.stuck--;h.plan=null;draw(h)});
+  ['E','W'].forEach(w=>{if(S.cur[w].length)S.log.unshift({r:S.round,w,L:S.cur[w]})});S.log=S.log.slice(0,12);delete S.cur;
+  if(S.h.some(h=>!h.alive))S.over='lose';
+  else if(S.h.every(h=>h.w!='C'&&h.x==W-1))S.over='win';
+  else S.round++;
+}
+
+/* ---------- room state ---------- */
+const $=id=>document.getElementById(id);
+const board=$('board'),ov=$('ov'),tabs=$('tabs'),hand=$('hand'),log=$('log'),mural=$('mural');
+let code=null,room=null,unwatch=null,resolving=false;
+const U={sel:-1,pick:null,rot:0,hover:null,relicOpen:false,round:0};
+const mySeats=()=>room&&room.seats?Object.keys(room.seats).filter(i=>room.seats[i]==uid).map(Number).sort():[];
+const isHost=()=>room&&room.host==uid;
+function plans(){const out={};if(!room||!room.plans||!S)return out;for(const[i,v]of Object.entries(room.plans)){try{const p=JSON.parse(v);if(p.r==S.round)out[i]=p}catch(e){}}return out}
+function show(id){['home','lobby','play'].forEach(s=>$(s).hidden=s!=id)}
+function enter(c){
+  code=c;if(unwatch)unwatch();
+  try{history.replaceState(null,'','#'+c)}catch(e){location.hash=c}
+  unwatch=net.watch(c,r=>{room=r;onRoom()});
+}
+function onRoom(){
+  if(!room){show('home');$('homeerr').textContent='That room no longer exists.';return}
+  if(!room.state){S=null;renderLobby();return}
+  S=JSON.parse(room.state);
+  if(U.round!=S.round||U.over!=S.over){U.round=S.round;U.over=S.over;U.pick=null;U.relicOpen=false;U.rot=0;resolving=false}
+  const mine=mySeats().filter(i=>S.h[i].alive);
+  if(!mine.includes(U.sel))U.sel=mine.find(i=>!plans()[i])??mine[0]??-1;
+  renderGame();
+}
+
+/* ---------- home + lobby ---------- */
+$('name').value=keep('uc-name')||'';
+const myName=()=>{const n=$('name').value.trim()||'Delver';keep('uc-name',n);return n};
+$('create').onclick=async()=>{
+  const A='ABCDEFGHJKLMNPQRSTUVWXYZ';let c;
+  for(let t=0;t<8;t++){c=Array.from({length:4},()=>A[Math.random()*A.length|0]).join('');if(!(await net.get(c)))break}
+  await net.update(c,{host:uid,timer:0,created:Date.now(),['names/'+uid]:myName()});enter(c);
+};
+$('join').onclick=async()=>{
+  const c=$('joincode').value.trim().toUpperCase();if(c.length!=4){$('homeerr').textContent='Room codes are 4 letters.';return}
+  const r=await net.get(c);if(!r){$('homeerr').textContent=`No room called ${c}.`;return}
+  await net.update(c,{['names/'+uid]:myName()});enter(c);
+};
+$('joincode').onkeydown=e=>{if(e.key=='Enter')$('join').click()};
+function renderLobby(){
+  show('lobby');
+  $('code').textContent=code;$('link').textContent=location.href.split('#')[0]+'#'+code;
+  const seats=room.seats||{},names=room.names||{};
+  $('seats').innerHTML=HEROES.map(([n,c,w],i)=>{const o=seats[i];return `<div class="seat" style="--hc:${c}"><b>${n}</b><small>Starts in the ${NAME[w]} wing</small><small>${o?'Taken by '+esc(names[o]||'someone'):'Open'}</small>${!o?`<button class="ghost" data-claim="${i}">Claim</button>`:o==uid?`<button class="ghost" data-leave="${i}">Leave seat</button>`:''}</div>`}).join('');
+  $('timer').value=String(room.timer||0);$('timer').disabled=!isHost();
+  const full=HEROES.every((_,i)=>seats[i]);
+  $('start').hidden=!isHost();$('start').disabled=!full;
+  $('lobbynote').textContent=isHost()?(full?'Everyone is seated.':'Start unlocks when all four heroes are claimed.'):'Waiting for the host to start.';
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('seats').onclick=e=>{const c=e.target.closest('[data-claim]'),l=e.target.closest('[data-leave]');
+  if(c)net.update(code,{['seats/'+c.dataset.claim]:uid});if(l)net.update(code,{['seats/'+l.dataset.leave]:null})};
+$('timer').onchange=()=>net.update(code,{timer:+$('timer').value});
+$('start').onclick=()=>{freshState();S.deadline=room.timer?Date.now()+room.timer*1000:0;net.update(code,{state:JSON.stringify(S),plans:null})};
+
+/* ---------- host runs the reveal ---------- */
+setInterval(()=>{
+  if(!S||!isHost()||S.over||resolving)return;
+  const P=plans(),all=live().every(h=>P[S.h.indexOf(h)]),late=S.deadline&&Date.now()>S.deadline;
+  if(!all&&!late)return;
+  resolving=true;
+  S.h.forEach((h,i)=>{h.plan=h.alive?P[i]||null:null});
+  resolve();
+  S.deadline=room.timer&&!S.over?Date.now()+room.timer*1000:0;
+  net.update(code,{state:JSON.stringify(S),plans:null});
+},400);
+setInterval(()=>{if(S&&S.deadline&&!S.over)tick()},250);
+function tick(){const s=Math.max(0,Math.ceil((S.deadline-Date.now())/1000)),el=$('tm');if(el){el.textContent=`${s}s`;el.classList.toggle('low',s<=5)}}
+
+/* ---------- game screen ---------- */
+function choices(){
+  const out=new Set();if(U.sel<0||!U.pick||S.over)return out;const h=S.h[U.sel];if(h.w=='C')return out;
+  if(U.pick.type=='move'){for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(G(h.w)[y][x]!='#'&&Math.abs(x-h.x)+Math.abs(y-h.y)<=WALK)out.add(x+','+y)}
+  else{const k=h.hand[U.pick.slot],cs=shape(k,U.rot);for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(fits(h.w,placeAt(cs,x,y),RELIC(k)))out.add(x+','+y)}
+  return out;
+}
+const mini=(k,rot)=>{const set=new Set(shape(k,rot).map(p=>p+''));let o='';for(let y=0;y<4;y++)for(let x=0;x<4;x++)o+=`<i class="${set.has(x+','+y)?'yes':''}"></i>`;return o};
+function paint(){
+  board.querySelectorAll('.pv,.pvbad').forEach(t=>t.classList.remove('pv','pvbad'));
+  if(U.sel<0||U.pick?.type!='place'||!U.hover)return;const h=S.h[U.sel];
+  const k=h.hand[U.pick.slot],cs=placeAt(shape(k,U.rot),...U.hover),bad=!fits(h.w,cs,RELIC(k));
+  cs.forEach(([x,y])=>{if(inb(x,y))board.children[y*W+x].classList.add(bad?'pvbad':'pv')});
+}
+function renderGame(){
+  show('play');
+  const P=plans(),seats=room.seats||{},names=room.names||{},mine=mySeats();
+  tabs.innerHTML=S.h.map((h,i)=>`<button class="tab${i==U.sel?' on':''}" data-i="${i}" style="--hc:${h.c}" ${mine.includes(i)&&h.alive?'':'disabled'}><b>${h.name}</b><small>${esc(names[seats[i]]||'')} · ${h.w=='C'?'Corridor':NAME[h.w]} · ${!h.alive?'Fell':P[i]?'Locked in':'Planning'}</small></button>`).join('');
+  if(U.sel<0&&!S.over){$('wname').textContent='No hero';$('wnote').textContent='';board.innerHTML='';ov.innerHTML='';mural.innerHTML='';hand.innerHTML='<p class="hint">You don\'t control a living hero in this delve.</p>';log.innerHTML='';return}
+  const hero=S.h[U.sel<0?0:U.sel],V=view(hero),ch=choices(),cc=collapseCol(S.round),cn=collapseCol(S.round+1);
+  $('wname').textContent=`${NAME[V]} wing${hero.w=='C'?' (seen from the corridor)':''}`;
+  $('wnote').innerHTML=`Round ${S.round}`+(cc>=0?` · column ${cc+1} falls this round`:cn>=0?` · column ${cn+1} falls next round`:'')+(S.deadline&&!S.over?` · <span id="tm" class="timer"></span>`:'');
+  let b='';
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const c=G(V)[y][x],k=x+','+y,h=hAt(V,x,y);
+    const cls=['t',(x+y)%2?'alt':'',c=='#'?'wall':c=='o'?'pit':'xw'.includes(c)?'deep':c=='b'?'built':c=='R'?'relic':x==W-1?'exit':'',c=='D'?'door':'',c=='S'?'shrine':'',S.over?'':x==cc?'hot':x==cn?'warn':'',ch.has(k)?'tgt':''].join(' ');
+    b+=`<button class="${cls}" data-x="${x}" data-y="${y}" style="--hc:${hero.c}" aria-label="Tile ${x+1}, ${y+1}">${h?`<span class="tok" style="background:${h.c}">${h.name[0]}</span>`:''}</button>`;
+  }
+  board.innerHTML=b;paint();
+  let s='';
+  S.h.forEach((h,i)=>{const p=P[i];if(!h.alive||!p||h.w!=V)return;
+    if(p.type=='move')s+=`<line x1="${h.x+.5}" y1="${h.y+.5}" x2="${p.x+.5}" y2="${p.y+.5}" stroke="${h.c}" stroke-width=".08" stroke-dasharray=".16 .1" stroke-linecap="round"/><circle cx="${p.x+.5}" cy="${p.y+.5}" r=".15" fill="${h.c}"/>`;
+    else if(p.type=='place')p.cells.forEach(([x,y])=>{s+=`<rect x="${x+.08}" y="${y+.08}" width=".84" height=".84" rx=".1" fill="${h.c}" fill-opacity=".3" stroke="${h.c}" stroke-width=".05" stroke-dasharray=".12 .08"/>`});
+    else s+=`<circle cx="${h.x+.5}" cy="${h.y+.5}" r=".45" fill="none" stroke="${h.c}" stroke-width=".06" stroke-dasharray=".12 .08"/>`;});
+  ov.innerHTML=s;
+  if(hero.w!='C'){const o=OTHER[hero.w],ws=new Set(WARD[o].map(c=>c+''));let m='';for(let y=0;y<H;y++)for(let x=0;x<W;x++)m+=`<i class="${ws.has(x+','+y)?'y':MAPS[o][y][x]=='x'?'b':''}"></i>`;
+    mural.innerHTML=`<div class="mural"><div class="mg">${m}</div><div><h3>Mural of the ${NAME[o]} seal</h3><p>This is the shape and spot that seals the ${NAME[o]} wing's chasm. Nobody there can see it.</p></div></div>`}
+  else mural.innerHTML='';
+  const mp=P[U.sel];
+  if(S.over)hand.innerHTML=`<div class="end"><h2>${S.over=='win'?'Down the stairs':'Lost to the dark'}</h2><p>${S.over=='win'?`Everyone made it in ${S.round} rounds.`:`The delve ends in round ${S.round}.`}</p>${isHost()?'<div class="row"><button id="again" class="big">Play again</button><button id="tolobby" class="ghost">Back to lobby</button></div>':'<p>Waiting for the host.</p>'}</div>`;
+  else if(hero.w=='C')hand.innerHTML=`<p class="hint">You're alone in the corridor, glancing into the ${NAME[hero.to]} wing. Take one piece. You arrive at the end of this round.</p><div class="cards">${hero.offer.map(k=>`<button class="card${mp?.k==k?' on':''}" data-a="draft" data-k="${k}" style="--hc:${hero.c}"><span class="mini">${mini(k,0)}</span><span><b>${PIECES[k].length}-tile piece</b><small>Take this one.</small></span></button>`).join('')}</div>`;
+  else{
+    const pk=U.pick,cell=G(hero.w)[hero.y][hero.x],onDoor=cell=='D',onShrine=cell=='S';
+    const sel=(t,slot)=>pk?(pk.type==t&&(slot==null||pk.slot==slot)):mp?.type==t&&(slot==null||mp.slot==slot);
+    hand.innerHTML=`<p class="hint">${U.relicOpen?'Pick one relic. Only one fits your seal.':!pk?(mp?'Locked in. Pick again to change it before the reveal.':'Choose your action.'):pk.type=='move'?'Tap a ringed tile to walk there.':'Tap a ringed tile to drop the piece there.'}</p>
+    <div class="cards">${U.relicOpen?OFFER[hero.w].map(k=>`<button class="card gold" data-a="relic" data-k="${k}" style="--hc:var(--gold)"><span class="mini">${mini(k,0)}</span><span><b>Relic</b><small>5 tiles. Rotate it when placing.</small></span></button>`).join(''):`
+    <button class="card${sel('move')?' on':''}" data-a="move" style="--hc:${hero.c}"><span></span><span><b>Walk</b><small>Up to ${WALK} tiles over solid floor.</small></span></button>
+    ${hero.hand.map((k,i)=>`<button class="card${sel('place',i)?' on':''}${RELIC(k)?' gold':''}" data-a="place" data-s="${i}" style="--hc:${RELIC(k)?'var(--gold)':hero.c}"><span class="mini">${mini(k,sel('place',i)&&pk?U.rot:0)}</span><span><b>${RELIC(k)?'Relic':PIECES[k].length+'-tile piece'}</b><small>${RELIC(k)?'Only holds in the seal, exactly.':'Place on the chasm, touching floor.'}</small></span></button>`).join('')}
+    ${onDoor?`<button class="card${sel('run')?' on':''}" data-a="run" style="--hc:${hero.c}" ${hero.stuck?'disabled':''}><span></span><span><b>Run the corridor</b><small>${hero.stuck?`Stuck here ${hero.stuck} more round${hero.stuck>1?'s':''}.`:`Leave for the ${NAME[OTHER[hero.w]]} wing.`}</small></span></button>`:''}
+    ${onShrine?`<button class="card gold" data-a="shrine" style="--hc:var(--gold)"><span></span><span><b>Visit the shrine</b><small>Take one of three relics.</small></span></button>`:''}`}</div>
+    ${pk?.type=='place'?'<div class="row"><button id="rot" class="ghost">Rotate (R)</button></div>':''}${U.relicOpen?'<div class="row"><button id="back" class="ghost">Back</button></div>':''}`;
+  }
+  log.innerHTML=S.log.filter(e=>S.over||e.w==V).map(e=>`<li><b>Round ${e.r} · ${NAME[e.w]}</b>${e.L.map(t=>`<span>${t}</span>`).join('')}</li>`).join('');
+  if(S.deadline)tick();
+}
+function lock(plan){
+  net.update(code,{['plans/'+U.sel]:JSON.stringify({...plan,r:S.round})});
+  U.pick=null;U.hover=null;U.rot=0;U.relicOpen=false;
+  const P=plans();P[U.sel]=plan;const nx=mySeats().find(i=>S.h[i].alive&&!P[i]);if(nx!=null)U.sel=nx;
+}
+const unlock=()=>{if(plans()[U.sel])net.update(code,{['plans/'+U.sel]:null})};
+board.onclick=e=>{
+  const t=e.target.closest('.t');if(!t||S.over||U.sel<0)return;const x=+t.dataset.x,y=+t.dataset.y,h=S.h[U.sel];
+  if(U.pick&&choices().has(x+','+y)){lock(U.pick.type=='move'?{type:'move',x,y}:{type:'place',slot:U.pick.slot,cells:placeAt(shape(h.hand[U.pick.slot],U.rot),x,y)});renderGame()}
+};
+board.onpointerover=e=>{const t=e.target.closest('.t');if(!t||U.pick?.type!='place')return;const k=[+t.dataset.x,+t.dataset.y];if(U.hover+''==k+'')return;U.hover=k;paint()};
+board.onpointerleave=()=>{U.hover=null;paint()};
+tabs.onclick=e=>{const b=e.target.closest('.tab');if(!b||b.disabled)return;U.sel=+b.dataset.i;U.pick=null;U.relicOpen=false;renderGame()};
+const rotate=()=>{if(U.pick?.type=='place'){U.rot=(U.rot+1)%4;renderGame()}};
+hand.onclick=e=>{
+  if(e.target.closest('#again')){freshState();S.deadline=room.timer?Date.now()+room.timer*1000:0;net.update(code,{state:JSON.stringify(S),plans:null});return}
+  if(e.target.closest('#tolobby')){net.update(code,{state:null,plans:null});return}
+  if(e.target.closest('#rot'))return rotate();
+  if(e.target.closest('#back')){U.relicOpen=false;return renderGame()}
+  const c=e.target.closest('.card');if(!c||c.disabled)return;const a=c.dataset.a;
+  if(a=='move'){unlock();U.pick={type:'move'}}
+  else if(a=='place'){unlock();U.pick={type:'place',slot:+c.dataset.s}}
+  else if(a=='shrine'){unlock();U.relicOpen=true;U.pick=null}
+  else if(a=='relic')lock({type:'relic',k:c.dataset.k});
+  else if(a=='run')lock({type:'run'});
+  else if(a=='draft')lock({type:'draft',k:c.dataset.k});
+  U.rot=0;renderGame();
+};
+document.addEventListener('keydown',e=>{if((e.key=='r'||e.key=='R')&&e.target.tagName!='INPUT')rotate()});
+
+/* ---------- boot ---------- */
+if(LOCAL){$('banner').hidden=false;$('banner').textContent=FIREBASE_CONFIG?'Local test mode (?local in the address).':'Local test mode: no Firebase config yet, so rooms only work between tabs of this one browser. Paste your config near the top of the file to play across computers.'}
+const h0=location.hash.slice(1).toUpperCase();
+if(/^[A-Z]{4}$/.test(h0))net.get(h0).then(r=>{if(r){if(!(r.names||{})[uid])net.update(h0,{['names/'+uid]:keep('uc-name')||'Delver'});enter(h0)}else show('home')});
+else show('home');
+}
+</script>
+</body>
+</html>
