@@ -138,7 +138,7 @@ aside{background:var(--panel);border-left:1px solid var(--line);overflow:auto;pa
         <li><b>Locks</b> sit in some chambers: bell racks, skull walls, flooded crypts and sigil dials. The <b>rules</b> for each lock are on a <b>lectern</b> in another chamber, always out of earshot.</li>
         <li>The person at the lock describes it. The person at the lectern reads the rules. Get your voices in range: relay through people in between, meet in a doorway, or use the brass <b>speaking tubes</b> that link far chambers.</li>
         <li><b>Callouts</b> (keys 1 to 6) reach everyone and mark the map, but the party only has a few. Each sealed lock earns 2 more.</li>
-        <li>Open 4 of the 5 locks, then everyone gets to the stairs in the central hall before the candle burns out. Each mistake burns 45 seconds.</li>
+        <li>Open 4 of the 5 locks, then everyone gets to the stairs in the central hall before the candle burns out. A mistake burns 45 seconds and re-rolls the lock; three mistakes seal it shut for good. A lock also re-rolls when everyone walks away from it, so someone has to stay.</li>
       </ol>
     </section>
   </div>
@@ -221,7 +221,7 @@ const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* =============== tuning =============== */
-const NEAR=3,FAR=8,LIGHT=5.5,SPEED=4.2,RAD=.3,REACH=1.7;
+const NEAR=3,FAR=9,LIGHT=5.5,SPEED=4.2,RAD=.3,REACH=1.7;
 const DURATION=15*60e3,STRIKE=45e3,NEED=4,START_CHARGES=4;
 const COLORS=['#5ec8f0','#f2c14e','#c58cf2','#ff9a6b','#7ed99b','#f27aa8'];
 const CALLS=['Here','Need a reader','On my way','Wait','Got it','Lost'];
@@ -255,39 +255,52 @@ const CONDS=[{f:n=>n%2==0,a:'even',b:'odd'},{f:n=>n<50,a:'below 50',b:'50 or mor
 const rot4=(i,r)=>{let x=i%4,y=i/4|0;for(let k=0;k<r;k++)[x,y]=[3-y,x];return y*4+x};
 const rotMask=(m,r)=>{let o=0;for(let i=0;i<16;i++)if(m>>i&1)o|=1<<rot4(i,r);return o};
 const pop16=m=>{let c=0;for(let i=0;i<16;i++)c+=m>>i&1;return c};
+// The lectern side of a lock (rules, pattern book, map, table) is fixed for the run.
+// The lock side is re-rolled from its version number: every mistake, and every time it is left unattended, bumps the version.
 function makeLock(type,R,ri,pk,sh){
+  const seed=ri(2**30);
   if(type=='bells'){
     const rules=sh(RULES.slice()).slice(0,5).map(t=>t(pk)),dflt=pk(ORD);
     rules.push({t:`Otherwise, ring the ${dflt} bell.`,f:b=>oi(dflt,b.length)});
-    let bells,ans,hit;
-    for(let t=0;t<40;t++){
-      const n=4+ri(3);bells=Array.from({length:n},()=>({m:pk(METALS),k:R()<.3,r:pk(ROPES)}));
-      for(hit=0;hit<rules.length;hit++){ans=rules[hit].f(bells);if(ans>=0)break}
-      if(hit>=1&&hit<=4)break;
-    }
-    return{bells,rules:rules.map(r=>r.t),ans};
+    return{seed,rf:rules,rules:rules.map(r=>r.t)};
   }
   if(type=='ossuary'){
     const pats=[];
     while(pats.length<8){let m=0;for(let i=0;i<16;i++)if(R()<.38)m|=1<<i;const c=pop16(m);
       if(c<5||c>7||[1,2,3].some(r=>rotMask(m,r)==m)||pats.some(p=>[0,1,2,3].some(r=>rotMask(p.m,r)==m)))continue;
       pats.push({m,t:ri(16)})}
-    const p=pats[ri(8)],r=ri(4);
-    return{pats,m:rotMask(p.m,r),ans:rot4(p.t,r)};
+    return{seed,pats};
   }
   if(type=='flood'){
     let c=ri(6);const path=[[c,5]];
     for(let row=5;row>=0;row--){const t=ri(6);while(c!=t){c+=Math.sign(t-c);path.push([c,row])}if(row>0)path.push([c,row-1])}
     const on=new Set(path.map(p=>p+''));let mk;do{mk=[ri(6),ri(6)]}while(on.has(mk+''));
-    return{path:[...on],start:path[0],mark:mk};
+    return{seed,path:[...on],start:path[0],mark:mk};
   }
   if(type=='sigil'){
-    const ci=ri(CONDS.length),n=10+ri(90),color=pk(BANNERS),table={};
+    const ci=ri(CONDS.length),color=pk(BANNERS),table={};
     BANNERS.forEach(b=>{table[b]=[sh([...Array(12).keys()]).slice(0,3),sh([...Array(12).keys()]).slice(0,3)]});
-    return{dial:sh([...Array(12).keys()]),ci,n,color,table,ans:table[color][CONDS[ci].f(n)?0:1]};
+    return{seed,dial:sh([...Array(12).keys()]),ci,color,table};
   }
 }
-const SPOT={lock:[[2,2],[6,6]],banner:[4,1],tube:[[7,1],[1,7]]};
+function reroll(l,v){
+  l.v=v;const R=rng(l.seed+v*7919+1),ri=n=>R()*n|0,pk=a=>a[ri(a.length)];
+  if(l.type=='bells'){
+    // pick which rule should decide it (each line, "Otherwise" included, equally often), then which bell
+    const want=ri(l.rf.length),byPos={};
+    for(let t=0;t<3000;t++){
+      const n=4+ri(3),bells=Array.from({length:n},()=>({m:pk(METALS),k:R()<.3,r:pk(ROPES)}));
+      let hit=0,ans;for(;hit<l.rf.length;hit++){ans=l.rf[hit].f(bells);if(ans>=0)break}
+      if(hit==want)(byPos[ans]=byPos[ans]||[]).push(bells);
+      if(Object.keys(byPos).length>=4&&t>300)break;
+    }
+    const ps=Object.keys(byPos);
+    if(!ps.length)return reroll(l,v+1000);
+    const pos=+pk(ps);l.bells=pk(byPos[pos]);l.ans=pos;
+  }else if(l.type=='ossuary'){const p=l.pats[ri(8)],r=ri(4);l.m=rotMask(p.m,r);l.ans=rot4(p.t,r)}
+  else if(l.type=='sigil'){l.n=10+ri(90);l.ans=l.table[l.color][CONDS[l.ci].f(l.n)?0:1]}
+}
+const SPOT={lock:[[2,2],[6,6],[2,6],[6,2]],banner:[4,1],tube:[[7,1],[1,7],[1,1],[7,7]]};
 const roomName=([i,j])=>{const v=['north','','south'][j],h=['west','','east'][i];return !v&&!h?'central hall':[v,h].filter(Boolean).join('-')+' chamber'};
 function gen(seed,practice){
   const R=rng(seed),ri=n=>R()*n|0,pk=a=>a[ri(a.length)],sh=a=>{for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -296,11 +309,10 @@ function gen(seed,practice){
   const link=([i,j,dx])=>{for(let k=8;k<=10;k++){if(dx)g[P*j+4][P*i+k]='.';else g[P*j+k][P*i+4]='.'}};
   const names=sh([...SAINTS]),locks=[],lecterns=[],banners=[],tubes=[];
   const at=([i,j],[x,y])=>[P*i+x,P*j+y];
+  const addLock=(id,type,a,[lx,ly],b,[rx,ry],name)=>{const l={id,type,x:lx,y:ly,room:a,name,...makeLock(type,R,ri,pk,sh)};reroll(l,0);locks.push(l);lecterns.push({id,x:rx,y:ry,room:b});return l};
   if(practice){
     [0,1,2].forEach(i=>carve(i,0));link([0,0,1,0]);link([1,0,1,0]);
-    const[lx,ly]=at([0,0],[2,2]),[rx,ry]=at([2,0],[6,6]);
-    locks.push({id:0,type:'bells',x:lx,y:ly,room:[0,0],name:'Rack of Saint '+names[0],...makeLock('bells',R,ri,pk,sh)});
-    lecterns.push({id:0,x:rx,y:ry,room:[2,0]});
+    addLock(0,'bells',[0,0],at([0,0],[2,2]),[2,0],at([2,0],[6,6]),'Rack of Saint '+names[0]);
     const a=at([0,0],[1,4]),b=at([2,0],[7,5]);
     tubes.push({id:0,m:[{x:a[0],y:a[1],room:[0,0]},{x:b[0],y:b[1],room:[2,0]}],gate:null});
     return{g,locks,lecterns,banners,tubes,stairs:{x:P+4,y:4},practice:true};
@@ -313,33 +325,44 @@ function gen(seed,practice){
   // pillars break up sight lines and sound inside some chambers
   for(let j=0;j<N;j++)for(let i=0;i<N;i++)if((i!=1||j!=1)&&R()<.5){const[a,b]=pk([[2,6],[6,2]]);g[P*j+b][P*i+a]='#'}
   const all=[];for(let j=0;j<N;j++)for(let i=0;i<N;i++)all.push([i,j]);
-  const rooms=all.filter(([i,j])=>i!=1||j!=1),far=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])>=2;
-  let place=[];
-  for(let t=0;t<300;t++){
-    const free=new Map(rooms.map(r=>[r+'',2]));place=[];
-    for(let k=0;k<5;k++){
-      const as=sh(rooms.filter(r=>free.get(r+'')>0));let done=false;
-      for(const a of as){const bs=rooms.filter(b=>free.get(b+'')>0&&far(a,b));
-        if(bs.length){const b=pk(bs);place.push([a,b]);free.set(a+'',free.get(a+'')-1);free.set(b+'',free.get(b+'')-1);done=true;break}}
-      if(!done)break;
+  const far=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])>=2;
+  // Pairs: 4 sit in neighbouring chambers joined by a corridor, 10 to 11 tiles apart, so one person in the doorway can relay.
+  // The 5th pair is far apart and gets its own speaking tube.
+  const doors=keep.map(([i,j,dx,dy])=>({a:[i,j],b:[i+dx,j+dy],x:dx?P*i+9.5:P*i+4.5,y:dx?P*j+4.5:P*j+9.5}));
+  let place=null;
+  for(let t=0;t<400&&!place;t++){
+    const used=new Map(),cnt=r=>[...used.keys()].filter(k=>k.startsWith(r+'|')).length,res=[];
+    const freeSpots=r=>SPOT.lock.filter(s=>{const[x,y]=at(r,s);return g[y][x]=='.'&&!used.has(r+'|'+s)&&cnt(r)<2});
+    const take=(r,s)=>used.set(r+'|'+s,1);
+    for(const d of sh(doors.slice())){
+      if(res.length==4)break;
+      for(const[a,b]of sh([[d.a,d.b],[d.b,d.a]])){
+        const opts=[];freeSpots(a).forEach(sa=>freeSpots(b).forEach(sb=>{const[ax,ay]=at(a,sa),[bx,by]=at(b,sb),dd=Math.hypot(ax-bx,ay-by);
+          if(dd>=FAR+1&&dd<=12&&Math.hypot(ax+.5-d.x,ay+.5-d.y)<=7.5&&Math.hypot(bx+.5-d.x,by+.5-d.y)<=7.5)opts.push([sa,sb])}));
+        if(opts.length){const[sa,sb]=pk(opts);take(a,sa);take(b,sb);res.push([a,sa,b,sb,false]);break}
+      }
     }
-    if(place.length==5)break;
+    if(res.length<4)continue;
+    const fp=[];all.forEach(a=>all.forEach(b=>{if(far(a,b))freeSpots(a).forEach(sa=>freeSpots(b).forEach(sb=>fp.push([a,sa,b,sb,true])))}));
+    if(!fp.length)continue;
+    res.splice(ri(5),0,pk(fp));place=res;
   }
-  const used=new Map(),spot=r=>{const u=used.get(r+'')||0;used.set(r+'',u+1);return at(r,SPOT.lock[u])};
-  const types=sh([...TYPES,pk(TYPES)]),bannerRooms=new Set();
-  place.forEach(([a,b],id)=>{
-    const type=types[id],[lx,ly]=spot(a),[rx,ry]=spot(b),L=makeLock(type,R,ri,pk,sh);
-    locks.push({id,type,x:lx,y:ly,room:a,name:`${TITLE[type]} of Saint ${names[id]}`,...L});
-    lecterns.push({id,x:rx,y:ry,room:b});
+  const types=sh([...TYPES,pk(TYPES)]),bannerRooms=new Set();let farPair=null;
+  place.forEach(([a,sa,b,sb,isFar],id)=>{
+    const type=types[id],l=addLock(id,type,a,at(a,sa),b,at(b,sb),`${TITLE[type]} of Saint ${names[id]}`);l.far=isFar;
+    if(isFar)farPair=[a,b,sa,sb];
     if(type=='sigil'){const opts=all.filter(r=>r+''!=a+''&&r+''!=b+''&&!bannerRooms.has(r+''));const br=pk(opts);bannerRooms.add(br+'');
-      const[bx,by]=at(br,SPOT.banner);banners.push({id,x:bx,y:by,room:br,color:L.color})}
+      const[bx,by]=at(br,SPOT.banner);banners.push({id,x:bx,y:by,room:br,color:l.color})}
   });
-  // three speaking tubes, each linking two chambers that are far apart; the last one opens only when a lock in one of its chambers is sealed
-  const mouthRooms=new Set();
+  // three speaking tubes: the first bridges the far pair (mouths beside the lock and the lectern), the others link random far-apart chambers;
+  // the last one opens only when a lock in one of its chambers is sealed
+  const mouthRooms=new Set(),near=(s)=>SPOT.tube.slice().sort((p,q)=>Math.hypot(p[0]-s[0],p[1]-s[1])-Math.hypot(q[0]-s[0],q[1]-s[1]))[0];
   for(let k=0;k<3;k++){
-    let pair=null;for(let t=0;t<60&&!pair;t++){const a=pk(all),b=pk(all);if(far(a,b)&&!mouthRooms.has(a+'')&&!mouthRooms.has(b+''))pair=[a,b]}
+    let pair=null,spots=null;
+    if(k==0&&farPair){pair=[farPair[0],farPair[1]];spots=[near(farPair[2]),near(farPair[3])]}
+    else for(let t=0;t<60&&!pair;t++){const a=pk(all),b=pk(all);if(far(a,b)&&!mouthRooms.has(a+'')&&!mouthRooms.has(b+''))pair=[a,b]}
     if(!pair)break;pair.forEach(r=>mouthRooms.add(r+''));
-    const m=pair.map(r=>{const[x,y]=at(r,pk(SPOT.tube));return{x,y,room:r}});
+    const m=pair.map((r,q)=>{const[x,y]=at(r,spots?spots[q]:pk(SPOT.tube));return{x,y,room:r}});
     let gate=null;if(k==2){const l=locks.find(l=>pair.some(r=>r+''==l.room+''));gate=l?l.id:0}
     tubes.push({id:k,m,gate});
   }
@@ -466,6 +489,7 @@ function onG(){
     me.x=world.stairs.x+.5+sp[0];me.y=world.stairs.y+.5+sp[1];sentX=-1;
     show('play');resize();nearKey='';
   }
+  world.locks.forEach(l=>{const v=G.locks?.[l.id]?.v||0;if(v!==l.v)reroll(l,v)});
   diffEvents(prevG,G);prevG=G;
   renderCalls();nearKey='';
 }
@@ -474,7 +498,7 @@ function diffEvents(a,b){
   const L=b.locks||{},LA=a.locks||{};
   world.locks.forEach(l=>{const x=L[l.id]||{},y=LA[l.id]||{};
     if(x.solved&&!y.solved){chime();toast(`${who(x.solved)} sealed the ${l.name}.`)}
-    if((x.strikes||0)>(y.strikes||0)){clang();toast(`A mistake at the ${l.name}.${world.practice?'':' The candle gutters.'}`)}});
+    if((x.strikes||0)>(y.strikes||0)){clang();toast(x.shut&&!y.shut?`The ${l.name} sealed itself shut after three mistakes.`:`A mistake at the ${l.name}. It re-rolls.${world.practice?'':' The candle gutters.'}`)}});
   if(!world.practice&&solvedCount()>=NEED&&Object.values(LA).filter(l=>l.solved).length<NEED){chime();toast('The stairs in the central hall are open. Everyone get to them!')}
   for(const[k,c]of Object.entries(b.calls||{}))if(!seenCalls.has(k)){seenCalls.add(k);bellSfx(c.k);toast(`${who(c.u)}: ${CALLS[c.k]}`)}
 }
@@ -489,10 +513,10 @@ function renderLobby(){
     return `<li><span class="dot" data-talk="${id}" style="--hc:${p.c}"></span>${esc(p.n)}${id==G.host?' <span class="hint">(host)</span>':''}<small data-st="${id}">${st}</small></li>`}).join('');
   $('start').hidden=$('practice').hidden=!isHost();$('lobbynote').textContent=isHost()?`${order().length} in the room. Best with 4 to 6.`:'Waiting for the host to start.';
 }
-const begin=mode=>net.update(code,{'g/mode':mode,'g/started':true,'g/seed':Math.random()*2**31|0,'g/startAt':now()+1500,'g/strikes':0,'g/charges':mode?9:START_CHARGES,'g/locks':null,'g/calls':null,'g/over':null,'pos':null});
+const begin=mode=>net.update(code,{'g/mode':mode,'g/started':true,'g/seed':Math.random()*2**31|0,'g/startAt':now()+1500,'g/strikes':0,'g/charges':mode?9:START_CHARGES,'g/locks':null,'g/calls':null,'g/over':null,'g/why':null,'pos':null});
 $('practice').onclick=()=>begin('practice');
 $('start').onclick=()=>{
-  net.update(code,{'g/mode':null,'g/started':true,'g/seed':Math.random()*2**31|0,'g/startAt':now()+1500,'g/strikes':0,'g/charges':START_CHARGES,'g/locks':null,'g/calls':null,'g/over':null,'pos':null});
+  net.update(code,{'g/mode':null,'g/why':null,'g/started':true,'g/seed':Math.random()*2**31|0,'g/startAt':now()+1500,'g/strikes':0,'g/charges':START_CHARGES,'g/locks':null,'g/calls':null,'g/over':null,'pos':null});
 };
 setInterval(()=>{
   if(!G||G.started||$('lobby').hidden)return;
@@ -579,7 +603,7 @@ const LOCKUI={
     input:(l,i)=>i===l.ans?'solve':'strike'},
   flood:{
     help:'The floor is black water. Only some stones hold. The lectern has the map: step only on the safe path, from your stone to the far edge.',
-    body:(l,off)=>{const s=LS.flood&&LS.flood.id==l.id?LS.flood:(LS.flood={id:l.id,pos:l.start,seen:[l.start+'']});let h='';
+    body:(l,off)=>{const s=LS.flood&&LS.flood.id==l.id&&LS.flood.v==l.v?LS.flood:(LS.flood={id:l.id,v:l.v,pos:l.start,seen:[l.start+'']});let h='';
       for(let y=0;y<6;y++)for(let x=0;x<6;x++){const k=x+','+y,isMe=s.pos+''==k,adj=Math.abs(x-s.pos[0])+Math.abs(y-s.pos[1])==1,mk=l.mark+''==k;
         h+=`<button data-in="${k}" class="${s.seen.includes(k)?'stone':'water'}${isMe?' me':''}${mk?' mark':''}" ${adj&&!off?'':'disabled'} aria-label="tile ${x+1}, ${y+1}">${isMe?'●':mk?'☠':''}</button>`}
       return `<p class="hint" style="text-align:center">Far edge</p><div class="flood">${h}</div><p class="hint" style="text-align:center">Your stone is ● · a skull is carved at ☠</p>`},
@@ -588,7 +612,7 @@ const LOCKUI={
     input:(l,k)=>{const s=LS.flood;if(!l.path.includes(k)){LS.flood=null;return'strike'}s.pos=k.split(',').map(Number);if(!s.seen.includes(k))s.seen.push(k);return s.pos[1]==0?'solve':'step'}},
   sigil:{
     help:'Press three sigils in the right order. The lectern\'s table needs the number scratched here and the colour of this dial\'s banner, which hangs in another chamber.',
-    body:(l,off)=>{const s=LS.sigil&&LS.sigil.id==l.id?LS.sigil:(LS.sigil={id:l.id,seq:[]});
+    body:(l,off)=>{const s=LS.sigil&&LS.sigil.id==l.id&&LS.sigil.v==l.v?LS.sigil:(LS.sigil={id:l.id,v:l.v,seq:[]});
       return `<p class="dialno">Scratched on the frame: <b>${l.n}</b></p><div class="dial">${l.dial.map(i=>`<button data-in="${i}" ${off} aria-label="sigil ${i+1}">${sigSvg(i)}</button>`).join('')}</div><p class="hint">Pressed so far: ${s.seq.length} of 3</p>`},
     lect:l=>{const c=CONDS[l.ci];return `<p class="muted">Find the row for the dial's banner colour and its scratched number, then press those three sigils in order.</p>
       <table class="sigt"><tr><th>Banner</th><th>Number ${c.a}</th><th>Number ${c.b}</th></tr>${BANNERS.map(b=>`<tr><td>${b}</td>${l.table[b].map(q=>`<td>${q.map(i=>sigSvg(i,22)).join('')}</td>`).join('')}</tr>`).join('')}</table>`},
@@ -596,12 +620,12 @@ const LOCKUI={
 };
 function renderNear(){
   const n=nearest(),st=n&&n.t=='lock'?G.locks?.[n.o.id]||{}:null;
-  const k=n?n.t+(n.o.id??'')+(n.o.t?.id??'')+(n.o.k??'')+JSON.stringify(G.locks||{})+JSON.stringify(LS)+G.over:'';
+  const k=n?n.t+(n.o.id??'')+(n.o.v??'')+(n.o.t?.id??'')+(n.o.k??'')+JSON.stringify(G.locks||{})+JSON.stringify(LS)+G.over:'';
   if(k===nearKey)return;nearKey=k;const el=$('near');
   if(!n){el.hidden=true;return}el.hidden=false;el.className='';
-  if(n.t=='lock'){const l=n.o,U=LOCKUI[l.type],off=st.solved||G.over?'disabled':'';
-    el.innerHTML=`<h3>${l.name}</h3>${st.solved?`<p class="muted">Sealed by ${who(st.solved)}. This lock is done.</p>`:`<p class="hint">${U.help}</p>`}${U.body(l,off)}
-      ${st.strikes?`<p class="hint">${st.strikes} mistake${st.strikes>1?'s':''} here so far.</p>`:''}`;
+  if(n.t=='lock'){const l=n.o,U=LOCKUI[l.type],off=st.solved||st.shut||G.over?'disabled':'',left=MAX_STRIKES-(st.strikes||0);
+    el.innerHTML=`<h3>${l.name}</h3>${st.solved?`<p class="muted">Sealed by ${who(st.solved)}. This lock is done.</p>`:st.shut?`<p class="muted" style="color:var(--red)">Three mistakes. This lock has sealed itself shut for good.</p>`:`<p class="hint">${U.help}</p>`}${U.body(l,off)}
+      ${st.solved||st.shut?'':`<p class="hint">${st.strikes&&!world.practice?`<b style="color:var(--red)">${left} mistake${left>1?'s':''} left before it seals shut.</b> `:''}A mistake re-rolls this lock, and so does walking away from it. The lectern's rules stay the same.</p>`}`;
   }else if(n.t=='lect'){const l=world.locks[n.o.id],st=G.locks?.[l.id]||{};el.className='gold';
     el.innerHTML=`<h3>Lectern</h3><p class="muted">For the <b>${l.name}</b>.${st.solved?' That lock is already sealed.':''}</p>${LOCKUI[l.type].lect(l)}<p class="hint">You can only read this while you stand here.</p>`;
   }else if(n.t=='banner'){const b=n.o,l=world.locks[b.id];
@@ -616,10 +640,26 @@ function solve(l){
   net.update(code,upd);
 }
 // every mistake goes through here, so later rules (reshuffles, sealing a lock shut) have one place to live
-function strike(l){const st=G.locks?.[l.id]||{};net.update(code,{['g/locks/'+l.id+'/strikes']:(st.strikes||0)+1,'g/strikes':(G.strikes||0)+1})}
+const MAX_STRIKES=3;
+const shutCount=()=>Object.values(G?.locks||{}).filter(l=>l.shut).length;
+function strike(l){
+  const st=G.locks?.[l.id]||{},n=(st.strikes||0)+1,shut=!world.practice&&n>=MAX_STRIKES;
+  const upd={['g/locks/'+l.id+'/strikes']:n,['g/locks/'+l.id+'/v']:(st.v||0)+1,'g/strikes':(G.strikes||0)+1};
+  if(shut){upd['g/locks/'+l.id+'/shut']=true;if(shutCount()+1>world.locks.length-NEED){upd['g/over']='lose';upd['g/endAt']=now();upd['g/why']='shut'}}
+  net.update(code,upd);
+}
+// A lock re-rolls when the last person standing at it walks away, so nobody can look and then go read the lectern.
+const attended={};
+function watchLocks(){
+  if(!isHost()||G.over||now()<G.startAt)return;const upd={};
+  world.locks.forEach(l=>{const st=G.locks?.[l.id]||{};if(st.solved||st.shut)return;
+    const here=order().some(id=>{const p=id==uid?me:POS[id];return p&&Math.hypot(p.x-l.x-.5,p.y-l.y-.5)<REACH+.3});
+    if(attended[l.id]&&!here)upd['g/locks/'+l.id+'/v']=(st.v||0)+1;attended[l.id]=here});
+  if(Object.keys(upd).length)net.update(code,upd);
+}
 $('near').onclick=e=>{
   const b=e.target.closest('[data-in]');if(!b||b.disabled||!G||G.over||now()<G.startAt)return;
-  const n=nearest();if(!n||n.t!='lock')return;const l=n.o;if(G.locks?.[l.id]?.solved)return;
+  const n=nearest();if(!n||n.t!='lock')return;const l=n.o,st=G.locks?.[l.id]||{};if(st.solved||st.shut)return;
   const v=b.dataset.in,r=LOCKUI[l.type].input(l,l.type=='flood'?v:+v);
   if(r=='solve')solve(l);else if(r=='strike')strike(l);else tone(380,.15,'triangle',.08);
   nearKey='';renderNear();
@@ -630,7 +670,7 @@ const escaped=id=>{const p=id==uid?me:POS[id];return p&&Math.hypot(p.x-world.sta
 function renderOver(){
   const el=$('over');if(!G.over){el.hidden=true;return}
   if(!el.hidden&&el.dataset.k==G.over)return;el.dataset.k=G.over;el.hidden=false;
-  el.innerHTML=`<div class="box"><h2>${G.over=='practice'?'Practice done':G.over=='win'?'Down the stairs':'The candle dies'}</h2><p class="muted">${G.over=='practice'?'That is the whole trick: the lock and its rules are never in earshot, so you bridge the gap with tubes, relays and callouts. The real crypt has four kinds of lock.':`${Math.min(solvedCount(),NEED)} of ${NEED} seals broken${G.strikes?`, ${G.strikes} mistake${G.strikes>1?'s':''}`:''}.${G.over=='win'?' Everyone made it out.':''}`}</p>${isHost()?'<button id="again" class="big">Back to the lobby</button>':'<p class="hint">Waiting for the host.</p>'}</div>`;
+  el.innerHTML=`<div class="box"><h2>${G.over=='practice'?'Practice done':G.over=='win'?'Down the stairs':G.why=='shut'?'The crypt seals itself':'The candle dies'}</h2><p class="muted">${G.over=='practice'?'That is the whole trick: the lock and its rules are never in earshot, so you bridge the gap with tubes, relays and callouts. The real crypt has four kinds of lock.':`${Math.min(solvedCount(),NEED)} of ${NEED} seals broken${G.strikes?`, ${G.strikes} mistake${G.strikes>1?'s':''}`:''}.${G.over=='win'?' Everyone made it out.':''}`}</p>${isHost()?'<button id="again" class="big">Back to the lobby</button>':'<p class="hint">Waiting for the host.</p>'}</div>`;
   const a=$('again');if(a)a.onclick=()=>net.update(code,{'g/started':false,'g/over':null,'pos':null});
 }
 
@@ -671,7 +711,7 @@ function hud(){
     if(!pr&&ms<=0)net.update(code,{'g/over':'lose','g/endAt':now()});
     else if(open&&order().every(escaped))net.update(code,{'g/over':'win','g/endAt':now()});
   }
-  tip();
+  watchLocks();tip();
   renderNear();renderOver();
   $('ears').innerHTML=order().filter(id=>id!=uid).map(id=>{const p=names()[id],h=hearing(id),pe=peers[id];
     const lab=!POS[id]?'not here yet':h.tube?'through the speaking tube':h.g<=0?'out of earshot':h.muf?'muffled, through stone':h.g>.75?'clear':'faint';
@@ -698,7 +738,7 @@ function draw(vis,t){
     else if(l.type=='ossuary'){cx.fillStyle='#2b2620';cx.fillRect(px+TS*.08,py+TS*.08,TS*.84,TS*.84);for(let i=0;i<16;i++)circ(px+TS*(.2+.2*(i%4)),py+TS*(.2+.2*(i>>2)),TS*.07,l.m>>i&1?'#ff9b3d':'#cfc6ae')}
     else if(l.type=='flood'){cx.fillStyle='#123047';cx.fillRect(px,py,TS,TS);cx.fillStyle='#77756a';[[.2,.7],[.5,.45],[.75,.2]].forEach(([a,b])=>cx.fillRect(px+TS*a-TS*.08,py+TS*b-TS*.08,TS*.16,TS*.16))}
     else{circ(px+TS*.5,py+TS*.5,TS*.38,'#6b5a26');circ(px+TS*.5,py+TS*.5,TS*.28,'#2b2414');cx.strokeStyle='#e6c35c';cx.lineWidth=2*dpr;cx.beginPath();cx.moveTo(px+TS*.5,py+TS*.5);cx.lineTo(px+TS*.5,py+TS*.25);cx.stroke()}
-    if(ok){cx.strokeStyle='#7ed99b';cx.lineWidth=2*dpr;cx.strokeRect(px+2,py+2,TS-4,TS-4)}});
+    const shut=G.locks?.[l.id]?.shut;if(ok||shut){cx.strokeStyle=ok?'#7ed99b':'#ff5a3c';cx.lineWidth=2*dpr;cx.strokeRect(px+2,py+2,TS-4,TS-4)}});
   world.banners.forEach(b=>{if(!explored[b.y*W+b.x])return;const px=ox+b.x*TS,py=oy+b.y*TS;cx.fillStyle='#3a2a18';cx.fillRect(px+TS*.15,py+TS*.05,TS*.7,TS*.07);
     cx.fillStyle=BANNER_C[b.color];cx.beginPath();cx.moveTo(px+TS*.25,py+TS*.1);cx.lineTo(px+TS*.75,py+TS*.1);cx.lineTo(px+TS*.75,py+TS*.85);cx.lineTo(px+TS*.5,py+TS*.7);cx.lineTo(px+TS*.25,py+TS*.85);cx.fill()});
   world.tubes.forEach(t=>t.m.forEach(m=>{if(!explored[m.y*W+m.x])return;const px=ox+m.x*TS+TS/2,py=oy+m.y*TS+TS/2,op=tubeOpen(t);
@@ -732,7 +772,7 @@ function draw(vis,t){
   // minimap
   mx.fillStyle='#000';mx.fillRect(0,0,mm.width,mm.height);
   for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(explored[y*W+x]){mx.fillStyle=world.g[y][x]=='#'?'#26302c':'#56625c';mx.fillRect(x*5,y*5,5,5)}
-  world.locks.forEach(l=>{if(explored[l.y*W+l.x]){mx.fillStyle=G.locks?.[l.id]?.solved?'#7ed99b':'#b5733c';mx.fillRect(l.x*5,l.y*5,5,5)}});
+  world.locks.forEach(l=>{if(explored[l.y*W+l.x]){mx.fillStyle=G.locks?.[l.id]?.solved?'#7ed99b':G.locks?.[l.id]?.shut?'#ff5a3c':'#b5733c';mx.fillRect(l.x*5,l.y*5,5,5)}});
   world.lecterns.forEach(l=>{if(explored[l.y*W+l.x]){mx.fillStyle='#e6c35c';mx.fillRect(l.x*5,l.y*5,5,5)}});
   world.banners.forEach(l=>{if(explored[l.y*W+l.x]){mx.fillStyle=BANNER_C[l.color];mx.fillRect(l.x*5,l.y*5,5,5)}});
   world.tubes.forEach(t=>t.m.forEach(l=>{if(explored[l.y*W+l.x]){mx.fillStyle='#c9a24a';mx.beginPath();mx.arc(l.x*5+2.5,l.y*5+2.5,2.5,0,Math.PI*2);mx.fill()}}));
@@ -755,7 +795,7 @@ requestAnimationFrame(frame);
 setInterval(()=>{if(G&&G.started&&world&&!$('play').hidden)hud()},250);
 
 /* =============== debug hooks for automated tests =============== */
-window.__gen=gen;window.__uc={LS,get me(){return me},get world(){return world},get G(){return G},peers,hearing,setPos(x,y){me.x=x;me.y=y}};
+window.__gen=gen;window.__reroll=reroll;window.__uc={LS,get me(){return me},get world(){return world},get G(){return G},peers,hearing,setPos(x,y){me.x=x;me.y=y}};
 
 show('home');
 }
