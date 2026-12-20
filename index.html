@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Undercroft</title>
-<link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@700&family=Rubik:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@700&family=IM+Fell+English:ital@0;1&family=Rubik:wght@400;600&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-database-compat.js"></script>
 <script>
@@ -152,6 +152,53 @@ details.plain{font-size:12px;color:#5a4a2c}details.plain summary{cursor:pointer}
 .oss.big button.lit{box-shadow:none;background:radial-gradient(circle at 50% 10%,#ff9b3d44,transparent 60%)}
 .oss.big button:hover:not(:disabled){border-color:#fff8}
 .pips{display:flex;gap:6px;margin:0}.pips i{width:30px;height:30px;border-radius:50%;border:2px dashed #6b5a26;display:grid;place-items:center;color:#6b5a26;font:600 12px Rubik;font-style:normal}.pips i.on{border-style:solid;background:#2b2414;color:#e6c35c}
+
+/* ===== polish: grim stone and old parchment, to sit with the pixel crypt ===== */
+#play aside{background:#0b0c0b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .45 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");border-left:1px solid #000;box-shadow:inset 8px 0 18px #000a}
+.sec>b{font:700 15px 'Grenze Gotisch',serif;letter-spacing:.06em;text-transform:none;color:#8d877a}
+.ear{font-size:13px;color:#b9b2a2}.ear small{color:#6f6a60;font-style:italic;font-family:'IM Fell English',serif;font-size:13px}
+.ear .bar{height:2px;background:#1a1a18}.ear .bar i{opacity:.6}
+.dot{width:9px;height:9px;filter:saturate(.6)}
+.calls button{background:linear-gradient(#1b1a17,#121210);border:1px solid #2c2a25;border-radius:2px;color:#cfc7b4;font-family:'IM Fell English',serif;font-size:15px;box-shadow:inset 0 1px 0 #ffffff0a,0 1px 0 #000}
+.calls button:hover:not(:disabled){border-color:#5a5345}
+.calls kbd{color:#6f6a60;font-family:'Grenze Gotisch',serif}
+#callnote{font-family:'IM Fell English',serif;font-style:italic;color:#6f6a60;font-size:14px}
+.pill{background:none;border:0;border-radius:0;padding:2px 4px;font:700 19px 'Grenze Gotisch',serif;letter-spacing:.03em;color:#cfc7b4;text-shadow:0 0 6px #000,0 2px 2px #000}
+.pill.low{color:#c4412c}.pill.ghost{color:#8fb0e0}
+.keys{background:none;color:#ffffff55;font-family:'IM Fell English',serif;font-size:13px;text-shadow:0 1px 2px #000}
+.toast{background:#0a0a09dd;border:0;border-top:1px solid #3a352c;border-bottom:1px solid #3a352c;border-radius:0;font-family:'IM Fell English',serif;font-size:16px;color:#d8cfbb}
+#tip{background:#0a0a09e6;border:0;border-top:1px solid #4a4130;border-bottom:1px solid #4a4130;border-radius:0;font-family:'IM Fell English',serif;font-size:16px;color:#d8cfbb}
+#mm{border-radius:0;border-color:#2c2a25;filter:sepia(.4) brightness(.85)}
+/* lock: rough carved stone */
+#near{border-radius:3px;background:#1a1a17 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.045' numOctaves='4'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .44 0 0 0 0 .4 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");border:1px solid #000;box-shadow:inset 0 0 0 1px #3b3832,inset 0 0 30px #000c,0 8px 20px #000}
+#near h3{font-size:24px;color:#d6cdb8;text-shadow:0 1px 0 #000,0 -1px 0 #ffffff14}
+#near .hint,#near .muted{font-family:'IM Fell English',serif;font-size:15px;color:#958d7d}
+.bell{background:#12110f;border:1px solid #2e2b25;border-radius:2px;filter:saturate(.55) brightness(.92)}
+.bell small{font-family:'IM Fell English',serif;font-size:12px;color:#8d8576}
+.dial button{background:#151310;border:1px solid #4a3f26;color:#b89a52;border-radius:50%;filter:saturate(.7)}
+.dialno{font-family:'IM Fell English',serif;color:#958d7d}.dialno b{color:#c9a85a}
+.pips i{border-color:#4a3f26;color:#6b5a36}.pips i.on{background:#151310;color:#c9a85a}
+.oss.big{background:#100f0d;border:1px solid #000;border-radius:2px;box-shadow:inset 0 0 14px #000}.oss.big button{filter:saturate(.6) sepia(.25)}
+.flood button,.flood span{border-radius:1px}.flood .water{background:#0c1a22}.flood .stone{background:#55534a}
+.reroll{font-style:italic}
+/* lectern: stained old vellum, ink, no bubbles */
+#near.gold{background:#b9a77c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.02' numOctaves='5' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .2 0 0 0 0 .08 0 0 0 .35 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");border:0;border-radius:1px;color:#2a1e0e;box-shadow:inset 0 0 40px #5a3d1499,inset 0 0 6px #3a260c,0 8px 20px #000}
+#near.gold h3{color:#3a2408;font-size:26px;text-shadow:none}
+#near.gold .muted,#near.gold .hint,#near.gold p,#near.gold li,#near.gold td,#near.gold th,#near.gold .legend{font-family:'IM Fell English',serif;font-size:15px;color:#3b2a14}
+.irule{background:none;border:0;border-bottom:1px solid #6b4f2455;border-radius:0;padding:4px 2px}
+.irule .no{color:#5a3a10;font-size:18px}.irule .then{color:#5a3a10}
+.badge{background:none;color:#2a1e0e;border:1.5px solid #3b2a14;border-radius:2px;font:700 14px 'IM Fell English',serif;height:20px}
+.badge.else{background:none;font-style:italic;border-style:dashed}
+.pos{background:none;color:#2a1e0e;border:0;border-bottom:1.5px solid #3b2a14;border-radius:0;font:italic 15px 'IM Fell English',serif}
+#near.gold svg{filter:sepia(.55) saturate(.7) contrast(1.05)}
+#near.gold .oss i{background:none;border:1px solid #5a4424;opacity:.6;width:11px;height:11px}
+#near.gold .oss i.lit{background:#2a1a08;border-color:#2a1a08;opacity:1;box-shadow:none}
+#near.gold .oss i.tgt{outline:1.5px solid #8a1f10;outline-offset:2px;border-radius:50%}
+#near.gold .ossbook b{font:700 17px 'Grenze Gotisch',serif;color:#3a2408}
+.oss.big button{filter:saturate(.5) sepia(.45) brightness(.82)}
+#near.gold .sigt th,#near.gold .sigt td{border-color:#6b4f2477}
+#near.gold .flood .stone{background:#6b5d40}#near.gold .flood .water{background:#3a3326}
+.swatch{border-radius:0;filter:saturate(.6)}
 </style>
 </head>
 <body>
@@ -175,7 +222,7 @@ details.plain{font-size:12px;color:#5a4a2c}details.plain summary{cursor:pointer}
         <li>The person at the lock describes it. The person at the lectern reads the rules. One lock's lectern is two chambers away, so its rules pass down a line of people, and voices break up at the edge of earshot. Get your voices in range: relay through people in between, meet in a doorway, or use the brass <b>speaking tubes</b> that link far chambers.</li>
         <li><b>The Warden</b> wakes after a minute. It wanders, walks toward voices and hunts anyone it sees. Whisper and it can only hear you up close. If it catches you, you're out for the rest of the run: you can still watch and listen, but nobody can hear you.</li>
         <li><b>Callouts</b> (keys 1 to 6) reach everyone and mark the map, but the party only has a few. Each sealed lock earns 2 more.</li>
-        <li>Open 4 of the 5 locks, then everyone gets to the stairs in the central hall before the candle burns out. A mistake burns 45 seconds and re-rolls the lock; three mistakes seal it shut for good. A lock also re-rolls when everyone walks away from it, so someone has to stay.</li>
+        <li>Open 4 of the 5 locks, then everyone gets to the stairs in the central hall before the candle burns out. A mistake burns 45 seconds and re-rolls the lock; three mistakes seal it shut for good. A lock also re-rolls when everyone walks away from it or from its lectern, so someone has to stay at each. The candle lasts 17 minutes for 2 or 3 players, 15 for 4 and 13 for 5 or 6.</li>
       </ol>
     </section>
   </div>
@@ -426,7 +473,7 @@ let explored=null,lastSent=0,sentX=0,sentY=0,muted=false,nearKey='',prevG=null,s
 const isHost=()=>G&&G.host==uid;
 const names=()=>G?.names||{};
 const order=()=>Object.keys(names()).sort((a,b)=>(names()[a].j||0)-(names()[b].j||0));
-function show(id){['home','lobby','play'].forEach(s=>$(s).hidden=s!=id)}
+function show(id){['home','lobby','play'].forEach(s=>$(s).hidden=s!=id);if(id!='play'&&typeof drone=='function')drone(false)}
 
 /* =============== audio + voice =============== */
 let actx=null,mic=null,micAn=null;
@@ -571,10 +618,12 @@ function renderLobby(){
     return `<li><span class="dot" data-talk="${id}" style="--hc:${p.c}"></span>${esc(p.n)}${id==G.host?' <span class="hint">(host)</span>':''}<small data-st="${id}">${st}</small></li>`}).join('');
   $('start').hidden=$('practice').hidden=!isHost();$('lobbynote').textContent=isHost()?`${order().length} in the room. Best with 4 to 6.`:'Waiting for the host to start.';
 }
+// the candle: small parties get longer, big ones shorter (relays are easier with more people)
+const partyCandle=()=>{const n=order().length;return(n<=3?17:n==4?15:13)*60e3};
 const begin=mode=>net.update(code,{'g/mode':mode,'g/started':true,'g/seed':Math.random()*2**31|0,'g/startAt':now()+1500,'g/strikes':0,'g/charges':mode?9:START_CHARGES,'g/locks':null,'g/calls':null,'g/over':null,'g/why':null,'g/dead':null,'pos':null,'wd':null});
 $('practice').onclick=()=>begin('practice');
 $('start').onclick=()=>{
-  net.update(code,{'g/mode':null,'g/why':null,'g/started':true,'g/seed':Math.random()*2**31|0,'g/startAt':now()+1500,'g/strikes':0,'g/charges':START_CHARGES,'g/locks':null,'g/calls':null,'g/over':null,'g/dead':null,'pos':null,'wd':null});
+  net.update(code,{'g/mode':null,'g/why':null,'g/started':true,'g/seed':Math.random()*2**31|0,'g/startAt':now()+1500,'g/strikes':0,'g/charges':START_CHARGES,'g/dur':partyCandle(),'g/locks':null,'g/calls':null,'g/over':null,'g/dead':null,'pos':null,'wd':null});
 };
 setInterval(()=>{
   if(!G||G.started||$('lobby').hidden)return;
@@ -607,7 +656,7 @@ function hearing(id){
   const edge=g>0?clamp((d-5)/(FAR-5),0,1)+(muf?.35:0):0;
   return{g,muf,d,edge:Math.min(1,edge),lx:(rx*Rv.x+ry*Rv.y)/dd,lz:-(rx*F.x+ry*F.y)/dd};
 }
-const remaining=()=>G?DURATION-(now()-G.startAt)-(G.strikes||0)*STRIKE:0;
+const remaining=()=>G?(G.dur||DURATION)-(now()-G.startAt)-(G.strikes||0)*STRIKE:0;
 const solvedCount=()=>Object.values(G?.locks||{}).filter(l=>l.solved).length;
 
 /* =============== input =============== */
@@ -660,7 +709,7 @@ function icBell({m,k,r}){const f=m?METAL_C[m]:'#e9dcb6',st=m?'#0008':'#5a4a2c';
 const ORD_SHORT={first:'1st',second:'2nd',third:'3rd',last:'last'};
 const icSlots=o=>`<b class="pos">${ORD_SHORT[o]}</b>`;
 const icTok=k=>k.bell?icBell(k.bell):k.s?icSlots(k.s):`<b class="badge${k.n=='else'?' else':''}">${k.n=='else'?'else':k.n}</b>`;
-const icRow=(ic,t,i)=>`<li class="irule" title="${t}"><span class="no">${i+1}</span><span class="cond">${ic[0].map(icTok).join('')}</span><span class="then">➜<svg class="ic" width="22" height="26" viewBox="0 0 22 26" aria-hidden="true"><path d="M4 20 Q4 7 11 6 Q18 7 18 20 L21 23 H1 Z" fill="#e6c35c" stroke="#5a4410"/><path d="M0 8 Q-2 13 0 18 M22 8 Q24 13 22 18" stroke="#e6c35c" fill="none" stroke-width="1.5"/></svg></span><span class="res">${ic[1].map(icTok).join('')}</span></li>`;
+const icRow=(ic,t,i)=>`<li class="irule" title="${t}"><span class="no">${i+1}</span><span class="cond">${ic[0].map(icTok).join('')}</span><span class="then">→<svg class="ic" width="22" height="26" viewBox="0 0 22 26" aria-hidden="true"><path d="M4 20 Q4 7 11 6 Q18 7 18 20 L21 23 H1 Z" fill="#e6c35c" stroke="#5a4410"/><path d="M0 8 Q-2 13 0 18 M22 8 Q24 13 22 18" stroke="#e6c35c" fill="none" stroke-width="1.5"/></svg></span><span class="res">${ic[1].map(icTok).join('')}</span></li>`;
 const skullSvg=lit=>`<svg width="44" height="52" viewBox="0 0 44 52" aria-hidden="true">${lit?'<rect x="18" y="4" width="8" height="12" rx="1.5" fill="#efe6cf"/><path d="M22 -3 Q27 4 22 6 Q17 4 22 -3Z" fill="#ffb347"/><circle cx="22" cy="2" r="9" fill="#ffb34733"/>':''}<path d="M8 32 Q6 16 22 16 Q38 16 36 32 L34 38 Q33 42 29 42 L29 47 H15 L15 42 Q11 42 10 38 Z" fill="#d9d0b6" stroke="#0007"/><ellipse cx="16" cy="30" rx="4.5" ry="5" fill="#211c16"/><ellipse cx="28" cy="30" rx="4.5" ry="5" fill="#211c16"/><path d="M22 34 L20 38 H24 Z" fill="#211c16"/><path d="M17 44 V47 M20 44 V47 M24 44 V47 M27 44 V47" stroke="#0006"/></svg>`;
 const LOCKUI={
   bells:{
@@ -700,7 +749,7 @@ function renderNear(){
   if(!n){el.hidden=true;return}el.hidden=false;el.className='';
   if(n.t=='lock'){const l=n.o,U=LOCKUI[l.type],off=st.solved||st.shut||G.over?'disabled':'',left=MAX_STRIKES-(st.strikes||0);
     el.innerHTML=`<h3>${l.name}</h3>${st.solved?`<p class="muted">Sealed by ${who(st.solved)}. This lock is done.</p>`:st.shut?`<p class="muted" style="color:var(--red)">Three mistakes. This lock has sealed itself shut for good.</p>`:`<p class="hint">${U.help}</p>`}${U.body(l,off)}
-      ${st.solved||st.shut?'':`<p class="hint">${st.strikes&&!world.practice?`<b style="color:var(--red)">${left} mistake${left>1?'s':''} left before it seals shut.</b> `:''}<span class="reroll">↻ re-rolls on a mistake or when left alone</span></p>`}`;
+      ${st.solved||st.shut?'':`<p class="hint">${st.strikes&&!world.practice?`<b style="color:var(--red)">${left} mistake${left>1?'s':''} left before it seals shut.</b> `:''}<span class="reroll">↻ re-rolls on a mistake, or when the lock or its lectern is left alone</span></p>`}`;
   }else if(n.t=='lect'){const l=world.locks[n.o.id],st=G.locks?.[l.id]||{};el.className='gold';
     el.innerHTML=`<h3>Lectern</h3><p class="muted">For the <b>${l.name}</b>.${st.solved?' That lock is already sealed.':''}</p>${l.chain?'<p class="hint">Its lock is two chambers away with no tube. Pass the rules down a line of people.</p>':''}${LOCKUI[l.type].lect(l)}`;
   }else if(n.t=='banner'){const b=n.o,l=world.locks[b.id];
@@ -729,7 +778,9 @@ function watchLocks(){
   if(!isHost()||G.over||now()<G.startAt)return;const upd={};
   world.locks.forEach(l=>{const st=G.locks?.[l.id]||{};if(st.solved||st.shut)return;
     const here=living().some(id=>{const p=id==uid?me:POS[id];return p&&Math.hypot(p.x-l.x-.5,p.y-l.y-.5)<REACH+.3});
-    if(attended[l.id]&&!here)upd['g/locks/'+l.id+'/v']=(st.v||0)+1;attended[l.id]=here});
+    // the lectern too: walk away from the rules and they change, so nobody can memorise them and carry them over
+    const le=world.lecterns[l.id],read=living().some(id=>{const p=id==uid?me:POS[id];return p&&Math.hypot(p.x-le.x-.5,p.y-le.y-.5)<REACH+.3});
+    if((attended[l.id]&&!here)||(attended['r'+l.id]&&!read))upd['g/locks/'+l.id+'/v']=(st.v||0)+1;attended[l.id]=here;attended['r'+l.id]=read});
   if(Object.keys(upd).length)net.update(code,upd);
 }
 $('near').onclick=e=>{
@@ -745,7 +796,7 @@ const escaped=id=>{const p=id==uid?me:POS[id];return p&&Math.hypot(p.x-world.sta
 function renderOver(){
   const el=$('over');if(!G.over){el.hidden=true;return}
   if(!el.hidden&&el.dataset.k==G.over)return;el.dataset.k=G.over;el.hidden=false;if(document.pointerLockElement)document.exitPointerLock();
-  el.innerHTML=`<div class="box"><h2>${G.over=='practice'?'Practice done':G.over=='win'?'Down the stairs':G.why=='shut'?'The crypt seals itself':G.why=='warden'?'The Warden took everyone':'The candle dies'}</h2><p class="muted">${G.over=='practice'?'That is the whole trick: the lock and its rules are never in earshot, so you bridge the gap with tubes, relays and callouts. The real crypt has four kinds of lock.':`${Math.min(solvedCount(),NEED)} of ${NEED} seals broken${G.strikes?`, ${G.strikes} mistake${G.strikes>1?'s':''}`:''}.${G.over=='win'?(order().some(dead)?` ${living().length} of ${order().length} made it out.`:' Everyone made it out.'):''}`}</p>${isHost()?'<button id="again" class="big">Back to the lobby</button>':'<p class="hint">Waiting for the host.</p>'}</div>`;
+  el.innerHTML=`<div class="box"><h2>${G.over=='practice'?'Practice done':G.over=='win'?'Down the stairs':G.why=='shut'?'The crypt seals itself':G.why=='warden'?'The Warden took everyone':'The candle dies'}</h2><p class="muted">${G.over=='practice'?'That is the whole trick: the lock and its rules are never in earshot, so you bridge the gap with tubes, relays and callouts. The real crypt has four kinds of lock, one lock whose rules pass down a chain of people, and the Warden: it hunts voices, so whisper when it is near.':`${Math.min(solvedCount(),NEED)} of ${NEED} seals broken${G.strikes?`, ${G.strikes} mistake${G.strikes>1?'s':''}`:''}.${G.over=='win'?(order().some(dead)?` ${living().length} of ${order().length} made it out.`:' Everyone made it out.'):''}`}</p>${isHost()?'<button id="again" class="big">Back to the lobby</button>':'<p class="hint">Waiting for the host.</p>'}</div>`;
   const a=$('again');if(a)a.onclick=()=>net.update(code,{'g/started':false,'g/over':null,'g/dead':null,'pos':null,'wd':null});
 }
 
@@ -757,7 +808,7 @@ addEventListener('resize',()=>{if(!$('play').hidden)resize()});
 const locked=()=>document.pointerLockElement===cv;
 cv.addEventListener('click',()=>{if(G&&G.started&&!G.over&&!locked())cv.requestPointerLock?.()});
 addEventListener('mousemove',e=>{if(!locked())return;view.yaw-=e.movementX*LOOK;view.pitch=clamp(view.pitch-e.movementY*LOOK,-1.2,1.2)});
-let last=performance.now(),sentA=0,sentV=0,noiseAt=0;
+let last=performance.now(),sentA=0,sentV=0,noiseAt=0,walked=0;
 function frame(t){
   requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/1000);last=t;
   if(!G||!G.started||!world||$('play').hidden)return;
@@ -767,10 +818,11 @@ function frame(t){
     const turn=keys.has('arrowright')-keys.has('arrowleft');view.yaw-=turn*TURN*dt;
     const f=(keys.has('w')||keys.has('arrowup'))-(keys.has('s')||keys.has('arrowdown')),s=keys.has('d')-keys.has('a');
     if(f||s){const F=fwd(),Rv=rightV(),dx=F.x*f+Rv.x*s,dy=F.y*f+Rv.y*s,l=Math.hypot(dx,dy),sx=dx/l*SPEED*dt,sy=dy/l*SPEED*dt;
-      if(free(me.x+sx,me.y))me.x+=sx;if(free(me.x,me.y+sy))me.y+=sy;view.bob+=dt*9}}
+      const ox=me.x,oy=me.y;if(free(me.x+sx,me.y))me.x+=sx;if(free(me.x,me.y+sy))me.y+=sy;view.bob+=dt*9;walked=Math.hypot(me.x-ox,me.y-oy)}}
   const nz=noiseLevel();if(nz>=myNoise||t-noiseAt>400){if(nz>=myNoise)noiseAt=t;if(nz!==myNoise){myNoise=nz;sentV=-1}}// hold a loud reading briefly so pauses between words don't hide you
   if(t-lastSent>110&&(Math.abs(me.x-sentX)>.01||Math.abs(me.y-sentY)>.01||Math.abs(view.yaw-sentA)>.05||sentV!==myNoise)){lastSent=t;sentX=me.x;sentY=me.y;sentA=view.yaw;sentV=myNoise;net.update(code,{['pos/'+uid]:{x:+me.x.toFixed(2),y:+me.y.toFixed(2),a:+view.yaw.toFixed(2),v:myNoise}})}
   if(isHost())wardenThink(t,dt);
+  drone(!G.over);ambience(t,walked);walked=0;
   for(const id in POS){if(id==uid)continue;const p=POS[id],d=other(id);const k=1-Math.pow(.0005,dt);d.x+=(p.x-d.x)*k;d.y+=(p.y-d.y)*k;if(Math.hypot(p.x-d.x,p.y-d.y)>3){d.x=p.x;d.y=p.y}}
   // voice levels
   for(const id in peers){const p=peers[id];if(!p.gain)continue;const h=hearing(id),T=actx.currentTime;
@@ -932,6 +984,29 @@ function caughtScare(){
   if(scared)return;scared=true;if(document.pointerLockElement)document.exitPointerLock();
   const el=$('scare');paintScare();el.hidden=false;el.classList.remove('go');void el.offsetWidth;el.classList.add('go');
   tone(90,1.6,'sawtooth',.35,.4);tone(1400,.5,'square',.12,.3);setTimeout(()=>tone(45,2.2,'sine',.4,.7),120);setTimeout(()=>{el.hidden=true},1700);
+}
+
+/* =============== ambience: a low drone, drips, far chains, your footsteps, the Warden's breath =============== */
+let droneOn=null,nextDrip=0,nextChain=0,stepAcc=0,nextBreath=0;
+function spot(x,y){const F=fwd(),Rv=rightV(),rx=x-me.x,ry=y-me.y,d=Math.max(.01,Math.hypot(rx,ry));const pn=actx.createPanner();pn.panningModel='HRTF';pn.rolloffFactor=0;pn.setPosition((rx*Rv.x+ry*Rv.y)/d,0,-(rx*F.x+ry*F.y)/d);pn.connect(actx.destination);return pn}
+function drone(on){
+  if(!actx)return;if(on&&!droneOn){const g=actx.createGain();g.gain.value=0;g.connect(actx.destination);const lp=actx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=220;lp.connect(g);
+    const os=[41,41.6,61.8].map(f=>{const o=actx.createOscillator();o.type='sawtooth';o.frequency.value=f;o.connect(lp);o.start();return o});g.gain.setTargetAtTime(.035,actx.currentTime,2);droneOn={g,os}}
+  else if(!on&&droneOn){const d=droneOn;droneOn=null;d.g.gain.setTargetAtTime(0,actx.currentTime,.5);setTimeout(()=>d.os.forEach(o=>o.stop()),2000)}
+}
+function ambience(t,moved){
+  if(!actx)return;const T=actx.currentTime;
+  if(t>nextDrip){nextDrip=t+1500+Math.random()*5000;const a=Math.random()*7,r=2+Math.random()*6,out=spot(me.x+Math.cos(a)*r,me.y+Math.sin(a)*r);
+    const o=actx.createOscillator(),g=actx.createGain(),f=900+Math.random()*900;o.frequency.setValueAtTime(f,T);o.frequency.exponentialRampToValueAtTime(f*2.2,T+.07);
+    g.gain.setValueAtTime(.05/r*2,T);g.gain.exponentialRampToValueAtTime(.0005,T+.18);o.connect(g).connect(out);o.start(T);o.stop(T+.2)}
+  if(t>nextChain){nextChain=t+14000+Math.random()*20000;const a=Math.random()*7,out=spot(me.x+Math.cos(a)*20,me.y+Math.sin(a)*20);
+    for(let i=0;i<5;i++){const src=actx.createBufferSource();src.buffer=crackle();const bp=actx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2400+Math.random()*1800;bp.Q.value=8;
+      const g=actx.createGain(),t0=T+i*.13+Math.random()*.05;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.5,t0+.01);g.gain.exponentialRampToValueAtTime(.001,t0+.25);src.connect(bp).connect(g).connect(out);src.start(t0,Math.random()*.5,.3)}}
+  if(moved){stepAcc+=moved;if(stepAcc>.85){stepAcc=0;const src=actx.createBufferSource();src.buffer=crackle();const lp=actx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=320;
+    const g=actx.createGain();g.gain.setValueAtTime(.0001,T);g.gain.linearRampToValueAtTime(dead(uid)?0:.5,T+.015);g.gain.exponentialRampToValueAtTime(.001,T+.16);src.connect(lp).connect(g).connect(actx.destination);src.start(T,Math.random()*.5,.2)}}
+  if(WD&&wdDisp.on&&!world.practice&&!dead(uid)){const d=Math.hypot(wdDisp.x-me.x,wdDisp.y-me.y);if(d<7&&t>nextBreath){nextBreath=t+2600+Math.random()*900;const v=(1-d/7)*.5,out=spot(wdDisp.x,wdDisp.y);
+    [[0,1.1,380],[1.25,1.4,260]].forEach(([dl,len,f])=>{const src=actx.createBufferSource();src.buffer=crackle();const bp=actx.createBiquadFilter();bp.type='bandpass';bp.frequency.value=f;bp.Q.value=1.2;
+      const g=actx.createGain(),t0=T+dl;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v,t0+len*.4);g.gain.linearRampToValueAtTime(0,t0+len);src.connect(bp).connect(g).connect(out);src.start(t0,0,len)})}}
 }
 /* =============== 3D view: low-poly crypt, drawn small and blown up with a dither filter =============== */
 const THREE_URL='https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
