@@ -486,27 +486,33 @@ $('micbtn').onclick=async()=>{
     $('micbtn').textContent='Microphone on';$('micbtn').disabled=true;$('micnote').textContent='Talk and watch the bar move. Mute your Discord call while you play.';
   }catch(e){$('micnote').textContent='The browser blocked the microphone. Allow it in the address bar, or join without one.'}
 };
-const peers={};
+const peers={},firstTry={};
 const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]};
+// Relay (TURN) for players behind strict routers: free Metered account (metered.ca, "TURN Server" > API key).
+// Fill both in; empty = direct links only (STUN).
+const RELAY={app:'',key:''};
+const turnReady=(async()=>{if(!RELAY.app||!RELAY.key)return;try{
+  const r=await fetch(`https://${RELAY.app}.metered.live/api/v1/turn/credentials?apiKey=${RELAY.key}`);const l=await r.json();
+  if(Array.isArray(l)&&l.length){ICE.iceServers.push(...l);console.log('voice relay ready',l.length)}}catch(e){console.warn('voice relay unavailable',e)}})();
 let sigChain=Promise.resolve();const sigSeen=new Set();
 function send(to,t,d){net.update(code,{[`sig/${to}/${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)}`]:{f:uid,n:nonce,t,d:JSON.stringify(d)}})}
 function closePeer(id){const p=peers[id];if(!p)return;try{p.pc.close()}catch(e){}if(p.audio)p.audio.srcObject=null;try{p.out&&p.out.disconnect()}catch(e){}delete peers[id]}
 function newPeer(id,n){
-  closePeer(id);const pc=new RTCPeerConnection(ICE),p={pc,nonce:n,q:[],ready:false,state:'new',born:Date.now()};peers[id]=p;
+  closePeer(id);firstTry[id]=firstTry[id]||Date.now();const pc=new RTCPeerConnection(ICE),p={pc,nonce:n,q:[],ready:false,state:'new',born:Date.now()};peers[id]=p;
   pc.onicecandidate=e=>{if(e.candidate)send(id,'ice',e.candidate.toJSON())};
   pc.ontrack=e=>attach(p,e.streams[0]||new MediaStream([e.track]));
-  pc.onconnectionstatechange=()=>{p.state=pc.connectionState;if(p.state=='failed'&&uid<id&&peers[id]===p)setTimeout(()=>{if(peers[id]===p)offer(id,p.nonce)},2000)};
+  pc.onconnectionstatechange=()=>{p.state=pc.connectionState;if(p.state=='connected')delete firstTry[id];if(p.state=='failed'&&uid<id&&peers[id]===p)setTimeout(()=>{if(peers[id]===p)offer(id,p.nonce)},2000)};
   return p;
 }
 async function offer(id,n){
-  const p=newPeer(id,n);
+  await turnReady;const p=newPeer(id,n);
   if(mic)mic.getTracks().forEach(t=>p.pc.addTrack(t,mic));else p.pc.addTransceiver('audio',{direction:'recvonly'});
   const o=await p.pc.createOffer();await p.pc.setLocalDescription(o);send(id,'offer',{type:o.type,sdp:o.sdp});
 }
 async function flushIce(p){p.ready=true;for(const c of p.q)try{await p.pc.addIceCandidate(c)}catch(e){}p.q=[]}
 async function onSig(m){
   const d=JSON.parse(m.d);
-  if(m.t=='offer'){const p=newPeer(m.f,m.n);await p.pc.setRemoteDescription(d);if(mic)mic.getTracks().forEach(t=>p.pc.addTrack(t,mic));
+  if(m.t=='offer'){await turnReady;const p=newPeer(m.f,m.n);await p.pc.setRemoteDescription(d);if(mic)mic.getTracks().forEach(t=>p.pc.addTrack(t,mic));
     const a=await p.pc.createAnswer();await p.pc.setLocalDescription(a);send(m.f,'answer',{type:a.type,sdp:a.sdp});await flushIce(p);return}
   const p=peers[m.f];if(!p||p.nonce!=m.n)return;
   if(m.t=='answer'){await p.pc.setRemoteDescription(d);await flushIce(p)}
@@ -629,7 +635,7 @@ setInterval(()=>{
   if(!G||G.started||$('lobby').hidden)return;
   document.querySelectorAll('[data-talk]').forEach(el=>{const id=el.dataset.talk;el.classList.toggle('talk',(id==uid?(muted?0:level(micAn)):level(peers[id]?.an))>.03)});
   document.querySelectorAll('[data-st]').forEach(el=>{const id=el.dataset.st;if(id==uid)return;const p=names()[id],pe=peers[id];
-    el.textContent=!p?.mic?'no mic':pe&&pe.state=='connected'?'voice connected':pe&&pe.state=='failed'?'voice blocked, retrying':'voice connecting…'});
+    el.textContent=!p?.mic?'no mic':pe&&pe.state=='connected'?'voice connected':pe&&Date.now()-(firstTry[id]||Date.now())>25000?'no voice link: talk on Discord':pe&&pe.state=='failed'?'voice blocked, retrying':'voice connecting…'});
   for(const id in peers){const p=peers[id];if(p.gain){p.gain.gain.value=1;p.filt.frequency.value=18000;p.hp.frequency.value=10;p.drop.gain.value=1;p.nzg.gain.value=0;placeVoice(p,0,-1)}}
 },120);
 setInterval(()=>{if(!micAn||$('home').hidden)return;$('micmeter').style.width=Math.min(100,level(micAn)*600)+'%'},80);
