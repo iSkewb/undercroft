@@ -84,11 +84,38 @@ aside{background:var(--panel);border-left:1px solid var(--line);overflow:auto;pa
 #near{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px;background:#111816}
 #near.gold{border-color:#6b5a26;background:#1d1a10}
 .bells{display:flex;gap:6px;flex-wrap:wrap}
-.bell{background:#0f1514;border:2px solid var(--line);border-radius:10px;padding:6px 4px 4px;display:grid;justify-items:center;gap:2px;width:48px;color:var(--ink)}
+.bell{background:#0f1514;border:2px solid var(--line);border-radius:10px;padding:6px 4px 4px;display:grid;justify-items:center;gap:2px;width:44px;color:var(--ink)}
 .bell:hover:not(:disabled){border-color:var(--ink)}
 .bell:disabled{cursor:default;opacity:.6}
 .bell small{font-size:10px;color:var(--dim);line-height:1.15;text-align:center}
 .lect{margin:0;padding-left:20px;display:grid;gap:6px;font-size:14px}
+.oss{display:grid;grid-template-columns:repeat(4,11px);gap:3px}
+.oss i{width:11px;height:11px;border-radius:50%;background:#cfc6ae;opacity:.55}
+.oss i.lit{background:#ff9b3d;opacity:1;box-shadow:0 0 4px #ff9b3d}
+.oss i.tgt{outline:3px solid #5ec8f0;outline-offset:1px}
+.oss.big{grid-template-columns:repeat(4,44px);gap:6px}
+.oss.big button{width:44px;height:44px;border-radius:50% 50% 40% 40%;background:#d8cfb6;border:2px solid #0006;position:relative}
+.oss.big button::after{content:"";position:absolute;left:11px;top:14px;width:18px;height:8px;background:radial-gradient(circle at 25% 50%,#222 3px,transparent 4px),radial-gradient(circle at 75% 50%,#222 3px,transparent 4px)}
+.oss.big button.lit{box-shadow:0 -6px 0 -2px #ff9b3d,0 0 10px #ff9b3d99}
+.oss.big button:hover:not(:disabled){border-color:#fff}
+.ossbook{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.ossbook div{display:grid;gap:4px;justify-items:center}
+.flood{display:grid;grid-template-columns:repeat(6,38px);gap:3px;justify-content:center}
+.flood button,.flood span{width:38px;height:38px;border-radius:6px;border:0;display:grid;place-items:center;color:#fff;font-weight:600}
+.flood .water{background:#123047}
+.flood .stone{background:#77756a}
+.flood .me{outline:2px solid #fff}
+.flood .mark{color:#e6c35c}
+.flood button:not(:disabled){box-shadow:inset 0 0 0 2px #ffffff55}
+.flood button:not(:disabled):hover{box-shadow:inset 0 0 0 2px #fff}
+.flood.map{grid-template-columns:repeat(6,28px)}.flood.map span{width:28px;height:28px}
+.dial{display:grid;grid-template-columns:repeat(4,52px);gap:6px}
+.dial button{width:52px;height:52px;border-radius:50%;background:#2b2414;border:2px solid #6b5a26;color:#e6c35c;display:grid;place-items:center}
+.dial button:hover:not(:disabled){border-color:#fff}
+.dialno b{font:700 26px 'Grenze Gotisch',serif;color:var(--gold)}
+.sigt{border-collapse:collapse;font-size:13px}.sigt th,.sigt td{border:1px solid var(--line);padding:4px 6px;text-align:left}.sigt td svg{color:var(--gold)}
+.swatch{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px;border:1px solid #fff4}
+#tip{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);max-width:min(560px,70%);background:#211d14ee;border:1px solid #6b5a26;border-radius:10px;padding:8px 14px;font-size:14px;text-align:center}
 </style>
 </head>
 <body>
@@ -108,10 +135,10 @@ aside{background:var(--panel);border-left:1px solid var(--line);overflow:auto;pa
       <h3>How it works</h3>
       <ol class="rules">
         <li>Everyone walks the dark crypt with a lantern. You hear players clearly within 3 tiles, fading out by 8. Walls muffle.</li>
-        <li><b>Locks</b> (bell racks) sit in some chambers. The <b>rules</b> for each lock are carved on a <b>lectern</b> in another chamber, always out of earshot.</li>
-        <li>The person at the lock describes the bells. The person at the lectern reads the rules. Get your voices in range: relay through people in between, or meet halfway in a doorway.</li>
+        <li><b>Locks</b> sit in some chambers: bell racks, skull walls, flooded crypts and sigil dials. The <b>rules</b> for each lock are on a <b>lectern</b> in another chamber, always out of earshot.</li>
+        <li>The person at the lock describes it. The person at the lectern reads the rules. Get your voices in range: relay through people in between, meet in a doorway, or use the brass <b>speaking tubes</b> that link far chambers.</li>
         <li><b>Callouts</b> (keys 1 to 6) reach everyone and mark the map, but the party only has a few. Each sealed lock earns 2 more.</li>
-        <li>Open 4 of the 5 locks before the candle burns out. A wrong bell burns 45 seconds.</li>
+        <li>Open 4 of the 5 locks, then everyone gets to the stairs in the central hall before the candle burns out. A mistake burns 45 seconds and re-rolls the lock; three mistakes seal it shut for good. A lock also re-rolls when everyone walks away from it, so someone has to stay.</li>
       </ol>
     </section>
   </div>
@@ -124,14 +151,15 @@ aside{background:var(--panel);border-left:1px solid var(--line);overflow:auto;pa
       <div><p class="muted">Room code</p><div id="code" class="code"></div><p class="hint">Friends open this page and enter the code, or use <span id="link"></span></p></div>
       <ul id="players" class="plist"></ul>
       <p class="hint">In the lobby everyone hears everyone. Once the delve starts, distance matters. Use headphones so your mic doesn't pick up other players.</p>
-      <button id="start" class="big">Start the delve</button>
+      <div class="row"><button id="start" class="big">Start the delve</button><button id="practice" class="ghost">Practice room first</button></div>
       <p id="lobbynote" class="hint"></p>
     </section>
     <section class="box">
       <h3>Controls</h3>
       <ul class="rules">
         <li>Move with WASD or the arrow keys.</li>
-        <li>Stand next to a lock or a lectern to see it in the side panel.</li>
+        <li>Stand next to a lock, lectern, banner or speaking tube to see it in the side panel.</li>
+        <li>New here? The host can open the practice room: one lock, one lectern, one tube, no timer.</li>
         <li>Callouts: 1 Here, 2 Need a reader, 3 On my way, 4 Wait, 5 Got it, 6 Lost.</li>
         <li>M mutes your microphone.</li>
       </ul>
@@ -145,6 +173,7 @@ aside{background:var(--panel);border-left:1px solid var(--line);overflow:auto;pa
     <canvas id="cv"></canvas>
     <div class="topbar"><span id="candle" class="pill"></span><span id="seals" class="pill"></span><span id="charges" class="pill"></span><span id="mutepill" class="pill" hidden>Muted</span></div>
     <div id="toasts"></div>
+    <div id="tip" hidden></div>
     <canvas id="mm"></canvas>
     <div class="keys">WASD move · 1–6 callouts · M mute</div>
     <div id="over" class="big-over" hidden></div>
@@ -192,7 +221,7 @@ const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* =============== tuning =============== */
-const NEAR=3,FAR=8,LIGHT=5.5,SPEED=4.2,RAD=.3,REACH=1.7;
+const NEAR=3,FAR=9,LIGHT=5.5,SPEED=4.2,RAD=.3,REACH=1.7;
 const DURATION=15*60e3,STRIKE=45e3,NEED=4,START_CHARGES=4;
 const COLORS=['#5ec8f0','#f2c14e','#c58cf2','#ff9a6b','#7ed99b','#f27aa8'];
 const CALLS=['Here','Need a reader','On my way','Wait','Got it','Lost'];
@@ -215,46 +244,129 @@ const RULES=[
   pk=>{const k=pk([5,6]),o=pk(ORD);return{t:`If there are ${k} or more bells and none is cracked, ring the ${o} bell.`,f:b=>b.length>=k&&!b.some(x=>x.k)?oi(o,b.length):-1}},
   pk=>{const m=pk(METALS);return{t:`If two or more bells are ${m}, ring the second ${m} bell.`,f:b=>cnt(b,x=>x.m==m)>=2?b.map((x,i)=>x.m==m?i:-1).filter(i=>i>=0)[1]:-1}},
 ];
-function gen(seed){
+/* ---- lock types ---- */
+const TYPES=['bells','ossuary','flood','sigil'];
+const TITLE={bells:'Rack',ossuary:'Ossuary',flood:'Flooded Crypt',sigil:'Dial'};
+// 12 sigils, drawn as strokes on a 10x10 grid
+const SIGILS=['M1 9 L5 1 L9 9','M1 1 L9 9 M9 1 L1 9','M5 1 V9 M1 5 H9','M5 1 A4 4 0 1 1 4.99 1 M5 5 h.01','M1 2 H9 L1 9 H9','M5 9 V4 L1 1 M5 4 L9 1',
+  'M1 9 V1 L9 9 V1','M5 1 L9 5 L5 9 L1 5 Z','M1 5 H9 M3 2 H7 M3 8 H7','M2 1 V9 H8','M1 9 Q5 -3 9 9','M5 1 V9 M1 9 L5 5 L9 9'];
+const BANNERS=['crimson','azure','ivory','sable'],BANNER_C={crimson:'#b8322a',azure:'#2f6fd0',ivory:'#e9e2cc',sable:'#2a2a2a'};
+const CONDS=[{f:n=>n%2==0,a:'even',b:'odd'},{f:n=>n<50,a:'below 50',b:'50 or more'},{f:n=>(n/10|0)+n%10>9,a:'digits add to more than 9',b:'digits add to 9 or less'}];
+const rot4=(i,r)=>{let x=i%4,y=i/4|0;for(let k=0;k<r;k++)[x,y]=[3-y,x];return y*4+x};
+const rotMask=(m,r)=>{let o=0;for(let i=0;i<16;i++)if(m>>i&1)o|=1<<rot4(i,r);return o};
+const pop16=m=>{let c=0;for(let i=0;i<16;i++)c+=m>>i&1;return c};
+// The lectern side of a lock (rules, pattern book, map, table) is fixed for the run.
+// The lock side is re-rolled from its version number: every mistake, and every time it is left unattended, bumps the version.
+function makeLock(type,R,ri,pk,sh){
+  const seed=ri(2**30);
+  if(type=='bells'){
+    const rules=sh(RULES.slice()).slice(0,5).map(t=>t(pk)),dflt=pk(ORD);
+    rules.push({t:`Otherwise, ring the ${dflt} bell.`,f:b=>oi(dflt,b.length)});
+    return{seed,rf:rules,rules:rules.map(r=>r.t)};
+  }
+  if(type=='ossuary'){
+    const pats=[];
+    while(pats.length<8){let m=0;for(let i=0;i<16;i++)if(R()<.38)m|=1<<i;const c=pop16(m);
+      if(c<5||c>7||[1,2,3].some(r=>rotMask(m,r)==m)||pats.some(p=>[0,1,2,3].some(r=>rotMask(p.m,r)==m)))continue;
+      pats.push({m,t:ri(16)})}
+    return{seed,pats};
+  }
+  if(type=='flood'){
+    let c=ri(6);const path=[[c,5]];
+    for(let row=5;row>=0;row--){const t=ri(6);while(c!=t){c+=Math.sign(t-c);path.push([c,row])}if(row>0)path.push([c,row-1])}
+    const on=new Set(path.map(p=>p+''));let mk;do{mk=[ri(6),ri(6)]}while(on.has(mk+''));
+    return{seed,path:[...on],start:path[0],mark:mk};
+  }
+  if(type=='sigil'){
+    const ci=ri(CONDS.length),color=pk(BANNERS),table={};
+    BANNERS.forEach(b=>{table[b]=[sh([...Array(12).keys()]).slice(0,3),sh([...Array(12).keys()]).slice(0,3)]});
+    return{seed,dial:sh([...Array(12).keys()]),ci,color,table};
+  }
+}
+function reroll(l,v){
+  l.v=v;const R=rng(l.seed+v*7919+1),ri=n=>R()*n|0,pk=a=>a[ri(a.length)];
+  if(l.type=='bells'){
+    // pick which rule should decide it (each line, "Otherwise" included, equally often), then which bell
+    const want=ri(l.rf.length),byPos={};
+    for(let t=0;t<3000;t++){
+      const n=4+ri(3),bells=Array.from({length:n},()=>({m:pk(METALS),k:R()<.3,r:pk(ROPES)}));
+      let hit=0,ans;for(;hit<l.rf.length;hit++){ans=l.rf[hit].f(bells);if(ans>=0)break}
+      if(hit==want)(byPos[ans]=byPos[ans]||[]).push(bells);
+      if(Object.keys(byPos).length>=4&&t>300)break;
+    }
+    const ps=Object.keys(byPos);
+    if(!ps.length)return reroll(l,v+1000);
+    const pos=+pk(ps);l.bells=pk(byPos[pos]);l.ans=pos;
+  }else if(l.type=='ossuary'){const p=l.pats[ri(8)],r=ri(4);l.m=rotMask(p.m,r);l.ans=rot4(p.t,r)}
+  else if(l.type=='sigil'){l.n=10+ri(90);l.ans=l.table[l.color][CONDS[l.ci].f(l.n)?0:1]}
+}
+const SPOT={lock:[[2,2],[6,6],[2,6],[6,2]],banner:[4,1],tube:[[7,1],[1,7],[1,1],[7,7]]};
+const roomName=([i,j])=>{const v=['north','','south'][j],h=['west','','east'][i];return !v&&!h?'central hall':[v,h].filter(Boolean).join('-')+' chamber'};
+function gen(seed,practice){
   const R=rng(seed),ri=n=>R()*n|0,pk=a=>a[ri(a.length)],sh=a=>{for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
   const g=Array.from({length:H},()=>Array(W).fill('#'));
-  for(let j=0;j<N;j++)for(let i=0;i<N;i++)for(let y=1;y<=7;y++)for(let x=1;x<=7;x++)g[P*j+y][P*i+x]='.';
+  const carve=(i,j)=>{for(let y=1;y<=7;y++)for(let x=1;x<=7;x++)g[P*j+y][P*i+x]='.'};
+  const link=([i,j,dx])=>{for(let k=8;k<=10;k++){if(dx)g[P*j+4][P*i+k]='.';else g[P*j+k][P*i+4]='.'}};
+  const names=sh([...SAINTS]),locks=[],lecterns=[],banners=[],tubes=[];
+  const at=([i,j],[x,y])=>[P*i+x,P*j+y];
+  const addLock=(id,type,a,[lx,ly],b,[rx,ry],name)=>{const l={id,type,x:lx,y:ly,room:a,name,...makeLock(type,R,ri,pk,sh)};reroll(l,0);locks.push(l);lecterns.push({id,x:rx,y:ry,room:b});return l};
+  if(practice){
+    [0,1,2].forEach(i=>carve(i,0));link([0,0,1,0]);link([1,0,1,0]);
+    addLock(0,'bells',[0,0],at([0,0],[2,2]),[2,0],at([2,0],[6,6]),'Rack of Saint '+names[0]);
+    const a=at([0,0],[1,4]),b=at([2,0],[7,5]);
+    tubes.push({id:0,m:[{x:a[0],y:a[1],room:[0,0]},{x:b[0],y:b[1],room:[2,0]}],gate:null});
+    return{g,locks,lecterns,banners,tubes,stairs:{x:P+4,y:4},practice:true};
+  }
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++)carve(i,j);
   const edges=[];for(let j=0;j<N;j++)for(let i=0;i<N;i++){if(i<N-1)edges.push([i,j,1,0]);if(j<N-1)edges.push([i,j,0,1])}
   sh(edges);const par=[...Array(N*N).keys()],f=a=>par[a]==a?a:par[a]=f(par[a]),keep=[],extra=[];
   edges.forEach(e=>{const a=f(e[1]*N+e[0]),b=f((e[1]+e[3])*N+e[0]+e[2]);if(a!=b){par[a]=b;keep.push(e)}else extra.push(e)});
-  keep.push(...extra.slice(0,2));
-  keep.forEach(([i,j,dx])=>{for(let k=8;k<=10;k++){if(dx)g[P*j+4][P*i+k]='.';else g[P*j+k][P*i+4]='.'}});
+  keep.push(...extra.slice(0,2));keep.forEach(link);
   // pillars break up sight lines and sound inside some chambers
   for(let j=0;j<N;j++)for(let i=0;i<N;i++)if((i!=1||j!=1)&&R()<.5){const[a,b]=pk([[2,6],[6,2]]);g[P*j+b][P*i+a]='#'}
-  const rooms=[];for(let j=0;j<N;j++)for(let i=0;i<N;i++)if(i!=1||j!=1)rooms.push([i,j]);
-  let place=[];
-  for(let t=0;t<300;t++){
-    const free=new Map(rooms.map(r=>[r+'',2]));place=[];
-    for(let k=0;k<5;k++){
-      const as=sh(rooms.filter(r=>free.get(r+'')>0));let done=false;
-      for(const a of as){const bs=rooms.filter(b=>free.get(b+'')>0&&Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])>=2);
-        if(bs.length){const b=pk(bs);place.push([a,b]);free.set(a+'',free.get(a+'')-1);free.set(b+'',free.get(b+'')-1);done=true;break}}
-      if(!done)break;
+  const all=[];for(let j=0;j<N;j++)for(let i=0;i<N;i++)all.push([i,j]);
+  const far=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])>=2;
+  // Pairs: 4 sit in neighbouring chambers joined by a corridor, 10 to 11 tiles apart, so one person in the doorway can relay.
+  // The 5th pair is far apart and gets its own speaking tube.
+  const doors=keep.map(([i,j,dx,dy])=>({a:[i,j],b:[i+dx,j+dy],x:dx?P*i+9.5:P*i+4.5,y:dx?P*j+4.5:P*j+9.5}));
+  let place=null;
+  for(let t=0;t<400&&!place;t++){
+    const used=new Map(),cnt=r=>[...used.keys()].filter(k=>k.startsWith(r+'|')).length,res=[];
+    const freeSpots=r=>SPOT.lock.filter(s=>{const[x,y]=at(r,s);return g[y][x]=='.'&&!used.has(r+'|'+s)&&cnt(r)<2});
+    const take=(r,s)=>used.set(r+'|'+s,1);
+    for(const d of sh(doors.slice())){
+      if(res.length==4)break;
+      for(const[a,b]of sh([[d.a,d.b],[d.b,d.a]])){
+        const opts=[];freeSpots(a).forEach(sa=>freeSpots(b).forEach(sb=>{const[ax,ay]=at(a,sa),[bx,by]=at(b,sb),dd=Math.hypot(ax-bx,ay-by);
+          if(dd>=FAR+1&&dd<=12&&Math.hypot(ax+.5-d.x,ay+.5-d.y)<=7.5&&Math.hypot(bx+.5-d.x,by+.5-d.y)<=7.5)opts.push([sa,sb])}));
+        if(opts.length){const[sa,sb]=pk(opts);take(a,sa);take(b,sb);res.push([a,sa,b,sb,false]);break}
+      }
     }
-    if(place.length==5)break;
+    if(res.length<4)continue;
+    const fp=[];all.forEach(a=>all.forEach(b=>{if(far(a,b))freeSpots(a).forEach(sa=>freeSpots(b).forEach(sb=>fp.push([a,sa,b,sb,true])))}));
+    if(!fp.length)continue;
+    res.splice(ri(5),0,pk(fp));place=res;
   }
-  const used=new Map(),spot=([i,j])=>{const u=used.get(i+','+j)||0;used.set(i+','+j,u+1);return u?[P*i+6,P*j+6]:[P*i+2,P*j+2]};
-  const names=sh([...SAINTS]),locks=[],lecterns=[];
-  place.forEach(([a,b],id)=>{
-    const rules=sh(RULES.slice()).slice(0,5).map(t=>t(pk)),dflt=pk(ORD);
-    rules.push({t:`Otherwise, ring the ${dflt} bell.`,f:b=>oi(dflt,b.length)});
-    let bells,ans,hit;
-    for(let t=0;t<40;t++){
-      const n=4+ri(3);bells=Array.from({length:n},()=>({m:pk(METALS),k:R()<.3,r:pk(ROPES)}));
-      for(hit=0;hit<rules.length;hit++){ans=rules[hit].f(bells);if(ans>=0)break}
-      if(hit>=1&&hit<=4)break;
-    }
-    const[lx,ly]=spot(a),[rx,ry]=spot(b);
-    g[ly][lx]='.';g[ry][rx]='.';
-    locks.push({id,x:lx,y:ly,name:'Rack of Saint '+names[id],bells,rules:rules.map(r=>r.t),ans});
-    lecterns.push({id,x:rx,y:ry});
+  const types=sh([...TYPES,pk(TYPES)]),bannerRooms=new Set();let farPair=null;
+  place.forEach(([a,sa,b,sb,isFar],id)=>{
+    const type=types[id],l=addLock(id,type,a,at(a,sa),b,at(b,sb),`${TITLE[type]} of Saint ${names[id]}`);l.far=isFar;
+    if(isFar)farPair=[a,b,sa,sb];
+    if(type=='sigil'){const opts=all.filter(r=>r+''!=a+''&&r+''!=b+''&&!bannerRooms.has(r+''));const br=pk(opts);bannerRooms.add(br+'');
+      const[bx,by]=at(br,SPOT.banner);banners.push({id,x:bx,y:by,room:br,color:l.color})}
   });
-  return{g,locks,lecterns,stairs:{x:P+4,y:P+4}};
+  // three speaking tubes: the first bridges the far pair (mouths beside the lock and the lectern), the others link random far-apart chambers;
+  // the last one opens only when a lock in one of its chambers is sealed
+  const mouthRooms=new Set(),near=(s)=>SPOT.tube.slice().sort((p,q)=>Math.hypot(p[0]-s[0],p[1]-s[1])-Math.hypot(q[0]-s[0],q[1]-s[1]))[0];
+  for(let k=0;k<3;k++){
+    let pair=null,spots=null;
+    if(k==0&&farPair){pair=[farPair[0],farPair[1]];spots=[near(farPair[2]),near(farPair[3])]}
+    else for(let t=0;t<60&&!pair;t++){const a=pk(all),b=pk(all);if(far(a,b)&&!mouthRooms.has(a+'')&&!mouthRooms.has(b+''))pair=[a,b]}
+    if(!pair)break;pair.forEach(r=>mouthRooms.add(r+''));
+    const m=pair.map((r,q)=>{const[x,y]=at(r,spots?spots[q]:pk(SPOT.tube));return{x,y,room:r}});
+    let gate=null;if(k==2){const l=locks.find(l=>pair.some(r=>r+''==l.room+''));gate=l?l.id:0}
+    tubes.push({id:k,m,gate});
+  }
+  return{g,locks,lecterns,banners,tubes,stairs:{x:P+4,y:P+4}};
 }
 
 /* =============== state =============== */
@@ -372,11 +484,12 @@ function onG(){
   syncPeers();
   if(!G.started){world=null;seedFor=null;renderLobby();prevG=G;return}
   if(seedFor!==G.seed){
-    world=gen(G.seed);seedFor=G.seed;explored=new Uint8Array(W*H);seenCalls=new Set(Object.keys(G.calls||{}));
+    world=gen(G.seed,G.mode=='practice');seedFor=G.seed;LS.flood=LS.sigil=null;explored=new Uint8Array(W*H);seenCalls=new Set(Object.keys(G.calls||{}));
     const i=order().indexOf(uid),sp=[[-.8,-.8],[.8,-.8],[-.8,.8],[.8,.8],[0,-1.2],[0,1.2]][Math.max(0,i)%6];
     me.x=world.stairs.x+.5+sp[0];me.y=world.stairs.y+.5+sp[1];sentX=-1;
     show('play');resize();nearKey='';
   }
+  world.locks.forEach(l=>{const v=G.locks?.[l.id]?.v||0;if(v!==l.v)reroll(l,v)});
   diffEvents(prevG,G);prevG=G;
   renderCalls();nearKey='';
 }
@@ -385,7 +498,8 @@ function diffEvents(a,b){
   const L=b.locks||{},LA=a.locks||{};
   world.locks.forEach(l=>{const x=L[l.id]||{},y=LA[l.id]||{};
     if(x.solved&&!y.solved){chime();toast(`${who(x.solved)} sealed the ${l.name}.`)}
-    if((x.strikes||0)>(y.strikes||0)){clang();toast(`A wrong bell at the ${l.name}. The candle gutters.`)}});
+    if((x.strikes||0)>(y.strikes||0)){clang();toast(x.shut&&!y.shut?`The ${l.name} sealed itself shut after three mistakes.`:`A mistake at the ${l.name}. It re-rolls.${world.practice?'':' The candle gutters.'}`)}});
+  if(!world.practice&&solvedCount()>=NEED&&Object.values(LA).filter(l=>l.solved).length<NEED){chime();toast('The stairs in the central hall are open. Everyone get to them!')}
   for(const[k,c]of Object.entries(b.calls||{}))if(!seenCalls.has(k)){seenCalls.add(k);bellSfx(c.k);toast(`${who(c.u)}: ${CALLS[c.k]}`)}
 }
 const who=u=>u==uid?'You':esc(names()[u]?.n||'Someone');
@@ -397,10 +511,12 @@ function renderLobby(){
   $('players').innerHTML=order().map(id=>{const p=names()[id],pe=peers[id];
     const st=id==uid?(mic?'you':'you, no mic'):!p.mic?'no mic':pe&&pe.state=='connected'?'voice connected':'voice connecting…';
     return `<li><span class="dot" data-talk="${id}" style="--hc:${p.c}"></span>${esc(p.n)}${id==G.host?' <span class="hint">(host)</span>':''}<small data-st="${id}">${st}</small></li>`}).join('');
-  $('start').hidden=!isHost();$('lobbynote').textContent=isHost()?`${order().length} in the room. Best with 4 to 6.`:'Waiting for the host to start.';
+  $('start').hidden=$('practice').hidden=!isHost();$('lobbynote').textContent=isHost()?`${order().length} in the room. Best with 4 to 6.`:'Waiting for the host to start.';
 }
+const begin=mode=>net.update(code,{'g/mode':mode,'g/started':true,'g/seed':Math.random()*2**31|0,'g/startAt':now()+1500,'g/strikes':0,'g/charges':mode?9:START_CHARGES,'g/locks':null,'g/calls':null,'g/over':null,'g/why':null,'pos':null});
+$('practice').onclick=()=>begin('practice');
 $('start').onclick=()=>{
-  net.update(code,{'g/started':true,'g/seed':Math.random()*2**31|0,'g/startAt':now()+1500,'g/strikes':0,'g/charges':START_CHARGES,'g/locks':null,'g/calls':null,'g/over':null,'pos':null});
+  net.update(code,{'g/mode':null,'g/why':null,'g/started':true,'g/seed':Math.random()*2**31|0,'g/startAt':now()+1500,'g/strikes':0,'g/charges':START_CHARGES,'g/locks':null,'g/calls':null,'g/over':null,'pos':null});
 };
 setInterval(()=>{
   if(!G||G.started||$('lobby').hidden)return;
@@ -416,10 +532,16 @@ const wall=(x,y)=>x<0||y<0||x>=W||y>=H||world.g[y][x]=='#';
 function los(a,b,tx,ty){const d=Math.hypot(b.x-a.x,b.y-a.y),n=Math.max(1,Math.ceil(d*5));for(let i=1;i<n;i++){const x=a.x+(b.x-a.x)*i/n,y=a.y+(b.y-a.y)*i/n,xi=Math.floor(x),yi=Math.floor(y);if(xi===tx&&yi===ty)continue;if(wall(xi,yi))return false}return true}
 const free=(x,y)=>!wall(Math.floor(x-RAD),Math.floor(y-RAD))&&!wall(Math.floor(x+RAD),Math.floor(y-RAD))&&!wall(Math.floor(x-RAD),Math.floor(y+RAD))&&!wall(Math.floor(x+RAD),Math.floor(y+RAD));
 function other(id){const p=POS[id];if(!p)return null;const d=disp[id]||(disp[id]={x:p.x,y:p.y});return d}
+const TUBE_R=1.6;
+function tubeLink(a,b){
+  const near=(p,m)=>Math.hypot(p.x-m.x-.5,p.y-m.y-.5)<TUBE_R;
+  return world.tubes.some(t=>tubeOpen(t)&&((near(a,t.m[0])&&near(b,t.m[1]))||(near(a,t.m[1])&&near(b,t.m[0]))));
+}
 function hearing(id){
   const o=other(id);if(!o)return{g:0,muf:false,pan:0,d:99};
   const d=Math.hypot(o.x-me.x,o.y-me.y);let g=d<=NEAR?1:d>=FAR?0:1-(d-NEAR)/(FAR-NEAR);
   const muf=g>0&&!los(me,o);if(muf)g*=.35;
+  if(tubeLink(me,o))return{g:1,muf:false,pan:0,d,tube:true};
   return{g,muf,pan:clamp((o.x-me.x)/6,-1,1)*.7,d};
 }
 const remaining=()=>G?DURATION-(now()-G.startAt)-(G.strikes||0)*STRIKE:0;
@@ -453,42 +575,102 @@ function callout(k){
   net.update(code,upd);
 }
 
-/* =============== locks and lecterns =============== */
+/* =============== locks, lecterns, banners and speaking tubes =============== */
+const LS={flood:null,sigil:null};// this player's progress on the lock in front of them
 function nearest(){
-  let best=null,bd=REACH;
-  world.locks.forEach(l=>{const d=Math.hypot(l.x+.5-me.x,l.y+.5-me.y);if(d<bd){bd=d;best={t:'lock',o:l}}});
-  world.lecterns.forEach(l=>{const d=Math.hypot(l.x+.5-me.x,l.y+.5-me.y);if(d<bd){bd=d;best={t:'lect',o:l}}});
+  let best=null,bd=REACH;const chk=(t,o,x,y)=>{const d=Math.hypot(x+.5-me.x,y+.5-me.y);if(d<bd){bd=d;best={t,o}}};
+  world.locks.forEach(l=>chk('lock',l,l.x,l.y));world.lecterns.forEach(l=>chk('lect',l,l.x,l.y));
+  world.banners.forEach(b=>chk('banner',b,b.x,b.y));world.tubes.forEach(t=>t.m.forEach((m,k)=>chk('tube',{t,k},m.x,m.y)));
   return best;
 }
+const tubeOpen=t=>t.gate==null||!!G.locks?.[t.gate]?.solved;
 function bellSvg(b){
   const m=METAL_C[b.m],r=ROPE_C[b.r];
   return `<svg width="34" height="44" viewBox="0 0 34 44" aria-hidden="true"><rect x="15" y="0" width="4" height="12" fill="${r}" stroke="#000" stroke-width=".8"/><path d="M6 36 Q6 14 17 12 Q28 14 28 36 L31 40 H3 Z" fill="${m}" stroke="#0008"/>${b.k?'<path d="M15 16 L19 22 L14 27 L18 33" stroke="#111" stroke-width="2" fill="none"/>':''}<circle cx="17" cy="41" r="3" fill="${m}" stroke="#0008"/></svg>`;
 }
+const sigSvg=(i,s=26)=>`<svg width="${s}" height="${s}" viewBox="-1 -1 12 12" aria-hidden="true"><path d="${SIGILS[i]}" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ossGrid=(m,ring,cls='')=>`<div class="oss ${cls}">${Array.from({length:16},(_,i)=>`<i class="${m>>i&1?'lit':''}${i===ring?' tgt':''}"></i>`).join('')}</div>`;
+const LOCKUI={
+  bells:{
+    help:'Find the lectern for this rack and ring the one bell its rules point to. Count bells from the left.',
+    body:(l,off)=>`<div class="bells">${l.bells.map((b,i)=>`<button class="bell" data-in="${i}" ${off} aria-label="${b.m} bell, ${b.k?'cracked':'whole'}, ${b.r} rope">${bellSvg(b)}<small>${b.m}${b.k?'<br>cracked':''}</small></button>`).join('')}</div>`,
+    lect:l=>`<p class="muted">Use the first rule that applies. Bells are counted from the left.</p><ol class="lect">${l.rules.map(r=>`<li>${r}</li>`).join('')}</ol>`,
+    input:(l,i)=>i===l.ans?'solve':'strike'},
+  ossuary:{
+    help:'A wall of skulls, some with candles lit. The lectern\'s book says which skull to press. The wall may be turned, so agree on which way is up.',
+    body:(l,off)=>`<div class="oss big">${Array.from({length:16},(_,i)=>`<button data-in="${i}" ${off} class="${l.m>>i&1?'lit':''}" aria-label="skull ${i+1}${l.m>>i&1?', candle lit':''}"></button>`).join('')}</div>`,
+    lect:l=>`<p class="muted">Find the wall's candle pattern below. It may be turned a quarter, half or three-quarters. Press the skull ringed in blue, turned the same way.</p><div class="ossbook">${l.pats.map((p,k)=>`<div><b>${'ABCDEFGH'[k]}</b>${ossGrid(p.m,p.t)}</div>`).join('')}</div>`,
+    input:(l,i)=>i===l.ans?'solve':'strike'},
+  flood:{
+    help:'The floor is black water. Only some stones hold. The lectern has the map: step only on the safe path, from your stone to the far edge.',
+    body:(l,off)=>{const s=LS.flood&&LS.flood.id==l.id&&LS.flood.v==l.v?LS.flood:(LS.flood={id:l.id,v:l.v,pos:l.start,seen:[l.start+'']});let h='';
+      for(let y=0;y<6;y++)for(let x=0;x<6;x++){const k=x+','+y,isMe=s.pos+''==k,adj=Math.abs(x-s.pos[0])+Math.abs(y-s.pos[1])==1,mk=l.mark+''==k;
+        h+=`<button data-in="${k}" class="${s.seen.includes(k)?'stone':'water'}${isMe?' me':''}${mk?' mark':''}" ${adj&&!off?'':'disabled'} aria-label="tile ${x+1}, ${y+1}">${isMe?'●':mk?'☠':''}</button>`}
+      return `<p class="hint" style="text-align:center">Far edge</p><div class="flood">${h}</div><p class="hint" style="text-align:center">Your stone is ● · a skull is carved at ☠</p>`},
+    lect:l=>{let h='';for(let y=0;y<6;y++)for(let x=0;x<6;x++){const k=x+','+y;h+=`<span class="${l.path.includes(k)?'stone':'water'}${l.mark+''==k?' mark':''}">${l.start+''==k?'S':l.mark+''==k?'☠':''}</span>`}
+      return `<p class="muted">The safe stones, from S to the far edge. The skull is carved where the solver can see it.</p><p class="hint" style="text-align:center">Far edge</p><div class="flood map">${h}</div>`},
+    input:(l,k)=>{const s=LS.flood;if(!l.path.includes(k)){LS.flood=null;return'strike'}s.pos=k.split(',').map(Number);if(!s.seen.includes(k))s.seen.push(k);return s.pos[1]==0?'solve':'step'}},
+  sigil:{
+    help:'Press three sigils in the right order. The lectern\'s table needs the number scratched here and the colour of this dial\'s banner, which hangs in another chamber.',
+    body:(l,off)=>{const s=LS.sigil&&LS.sigil.id==l.id&&LS.sigil.v==l.v?LS.sigil:(LS.sigil={id:l.id,v:l.v,seq:[]});
+      return `<p class="dialno">Scratched on the frame: <b>${l.n}</b></p><div class="dial">${l.dial.map(i=>`<button data-in="${i}" ${off} aria-label="sigil ${i+1}">${sigSvg(i)}</button>`).join('')}</div><p class="hint">Pressed so far: ${s.seq.length} of 3</p>`},
+    lect:l=>{const c=CONDS[l.ci];return `<p class="muted">Find the row for the dial's banner colour and its scratched number, then press those three sigils in order.</p>
+      <table class="sigt"><tr><th>Banner</th><th>Number ${c.a}</th><th>Number ${c.b}</th></tr>${BANNERS.map(b=>`<tr><td>${b}</td>${l.table[b].map(q=>`<td>${q.map(i=>sigSvg(i,22)).join('')}</td>`).join('')}</tr>`).join('')}</table>`},
+    input:(l,i)=>{const s=LS.sigil;if(l.ans[s.seq.length]!==i){LS.sigil=null;return'strike'}s.seq.push(i);return s.seq.length==3?'solve':'step'}},
+};
 function renderNear(){
-  const n=nearest(),k=n?n.t+n.o.id+JSON.stringify(G.locks?.[n.o.id]||{}):'';
+  const n=nearest(),st=n&&n.t=='lock'?G.locks?.[n.o.id]||{}:null;
+  const k=n?n.t+(n.o.id??'')+(n.o.v??'')+(n.o.t?.id??'')+(n.o.k??'')+JSON.stringify(G.locks||{})+JSON.stringify(LS)+G.over:'';
   if(k===nearKey)return;nearKey=k;const el=$('near');
-  if(!n){el.hidden=true;return}el.hidden=false;
-  if(n.t=='lock'){const l=n.o,st=G.locks?.[l.id]||{};el.className='';
-    el.innerHTML=`<h3>${l.name}</h3>${st.solved?`<p class="muted">Sealed by ${who(st.solved)}. This lock is done.</p>`:`<p class="hint">Find the lectern for this rack and ring the one bell its rules point to. Count bells from the left.</p>`}
-      <div class="bells">${l.bells.map((b,i)=>`<button class="bell" data-bell="${i}" ${st.solved||G.over?'disabled':''} aria-label="${b.m} bell, ${b.k?'cracked':'whole'}, ${b.r} rope">${bellSvg(b)}<small>${b.m}${b.k?'<br>cracked':''}</small></button>`).join('')}</div>
-      ${st.strikes?`<p class="hint">${st.strikes} wrong bell${st.strikes>1?'s':''} rung here.</p>`:''}`;
-  }else{const l=world.locks[n.o.id],st=G.locks?.[l.id]||{};el.className='gold';
-    el.innerHTML=`<h3>Lectern</h3><p class="muted">The rules for the <b>${l.name}</b>. Use the first rule that applies.${st.solved?' That rack is already sealed.':''}</p><ol class="lect">${l.rules.map(r=>`<li>${r}</li>`).join('')}</ol><p class="hint">You can only read this while you stand here.</p>`;
+  if(!n){el.hidden=true;return}el.hidden=false;el.className='';
+  if(n.t=='lock'){const l=n.o,U=LOCKUI[l.type],off=st.solved||st.shut||G.over?'disabled':'',left=MAX_STRIKES-(st.strikes||0);
+    el.innerHTML=`<h3>${l.name}</h3>${st.solved?`<p class="muted">Sealed by ${who(st.solved)}. This lock is done.</p>`:st.shut?`<p class="muted" style="color:var(--red)">Three mistakes. This lock has sealed itself shut for good.</p>`:`<p class="hint">${U.help}</p>`}${U.body(l,off)}
+      ${st.solved||st.shut?'':`<p class="hint">${st.strikes&&!world.practice?`<b style="color:var(--red)">${left} mistake${left>1?'s':''} left before it seals shut.</b> `:''}A mistake re-rolls this lock, and so does walking away from it. The lectern's rules stay the same.</p>`}`;
+  }else if(n.t=='lect'){const l=world.locks[n.o.id],st=G.locks?.[l.id]||{};el.className='gold';
+    el.innerHTML=`<h3>Lectern</h3><p class="muted">For the <b>${l.name}</b>.${st.solved?' That lock is already sealed.':''}</p>${LOCKUI[l.type].lect(l)}<p class="hint">You can only read this while you stand here.</p>`;
+  }else if(n.t=='banner'){const b=n.o,l=world.locks[b.id];
+    el.innerHTML=`<h3>Banner</h3><p><span class="swatch" style="background:${BANNER_C[b.color]}"></span>A <b>${b.color}</b> banner hangs here, stitched with the name of the <b>${l.name}</b>.</p>`;
+  }else{const{t,k}=n.o,o=t.m[1-k],open=tubeOpen(t);
+    el.innerHTML=`<h3>Speaking tube</h3><p>${open?`A brass tube to the <b>${roomName(o.room)}</b>. Stand here and you hear whoever stands at the other end, clearly, and they hear you.`:`A brass tube to the <b>${roomName(o.room)}</b>, choked with rubble. It clears when the ${world.locks[t.gate].name} is sealed.`}</p>`;
   }
 }
+function solve(l){
+  const s=solvedCount()+1,upd={['g/locks/'+l.id+'/solved']:uid,'g/charges':(G.charges||0)+2};
+  if(world.practice){upd['g/over']='practice';upd['g/endAt']=now()}
+  net.update(code,upd);
+}
+// every mistake goes through here, so later rules (reshuffles, sealing a lock shut) have one place to live
+const MAX_STRIKES=3;
+const shutCount=()=>Object.values(G?.locks||{}).filter(l=>l.shut).length;
+function strike(l){
+  const st=G.locks?.[l.id]||{},n=(st.strikes||0)+1,shut=!world.practice&&n>=MAX_STRIKES;
+  const upd={['g/locks/'+l.id+'/strikes']:n,['g/locks/'+l.id+'/v']:(st.v||0)+1,'g/strikes':(G.strikes||0)+1};
+  if(shut){upd['g/locks/'+l.id+'/shut']=true;if(shutCount()+1>world.locks.length-NEED){upd['g/over']='lose';upd['g/endAt']=now();upd['g/why']='shut'}}
+  net.update(code,upd);
+}
+// A lock re-rolls when the last person standing at it walks away, so nobody can look and then go read the lectern.
+const attended={};
+function watchLocks(){
+  if(!isHost()||G.over||now()<G.startAt)return;const upd={};
+  world.locks.forEach(l=>{const st=G.locks?.[l.id]||{};if(st.solved||st.shut)return;
+    const here=order().some(id=>{const p=id==uid?me:POS[id];return p&&Math.hypot(p.x-l.x-.5,p.y-l.y-.5)<REACH+.3});
+    if(attended[l.id]&&!here)upd['g/locks/'+l.id+'/v']=(st.v||0)+1;attended[l.id]=here});
+  if(Object.keys(upd).length)net.update(code,upd);
+}
 $('near').onclick=e=>{
-  const b=e.target.closest('[data-bell]');if(!b||b.disabled||!G||G.over||now()<G.startAt)return;
-  const n=nearest();if(!n||n.t!='lock')return;const l=n.o,st=G.locks?.[l.id]||{};if(st.solved)return;
-  const i=+b.dataset.bell;
-  if(i===l.ans){const s=solvedCount()+1;net.update(code,{['g/locks/'+l.id+'/solved']:uid,'g/charges':(G.charges||0)+2,...(s>=NEED?{'g/over':'win','g/endAt':now()}:{})})}
-  else net.update(code,{['g/locks/'+l.id+'/strikes']:(st.strikes||0)+1,'g/strikes':(G.strikes||0)+1});
+  const b=e.target.closest('[data-in]');if(!b||b.disabled||!G||G.over||now()<G.startAt)return;
+  const n=nearest();if(!n||n.t!='lock')return;const l=n.o,st=G.locks?.[l.id]||{};if(st.solved||st.shut)return;
+  const v=b.dataset.in,r=LOCKUI[l.type].input(l,l.type=='flood'?v:+v);
+  if(r=='solve')solve(l);else if(r=='strike')strike(l);else tone(380,.15,'triangle',.08);
+  nearKey='';renderNear();
 };
+const escaped=id=>{const p=id==uid?me:POS[id];return p&&Math.hypot(p.x-world.stairs.x-.5,p.y-world.stairs.y-.5)<1.8};
 
 /* =============== end of the delve =============== */
 function renderOver(){
   const el=$('over');if(!G.over){el.hidden=true;return}
   if(!el.hidden&&el.dataset.k==G.over)return;el.dataset.k=G.over;el.hidden=false;
-  el.innerHTML=`<div class="box"><h2>${G.over=='win'?'The stairs open':'The candle dies'}</h2><p class="muted">${solvedCount()} of ${NEED} seals broken${G.strikes?`, ${G.strikes} wrong bell${G.strikes>1?'s':''}`:''}.</p>${isHost()?'<button id="again" class="big">Back to the lobby</button>':'<p class="hint">Waiting for the host.</p>'}</div>`;
+  el.innerHTML=`<div class="box"><h2>${G.over=='practice'?'Practice done':G.over=='win'?'Down the stairs':G.why=='shut'?'The crypt seals itself':'The candle dies'}</h2><p class="muted">${G.over=='practice'?'That is the whole trick: the lock and its rules are never in earshot, so you bridge the gap with tubes, relays and callouts. The real crypt has four kinds of lock.':`${Math.min(solvedCount(),NEED)} of ${NEED} seals broken${G.strikes?`, ${G.strikes} mistake${G.strikes>1?'s':''}`:''}.${G.over=='win'?' Everyone made it out.':''}`}</p>${isHost()?'<button id="again" class="big">Back to the lobby</button>':'<p class="hint">Waiting for the host.</p>'}</div>`;
   const a=$('again');if(a)a.onclick=()=>net.update(code,{'g/started':false,'g/over':null,'pos':null});
 }
 
@@ -518,14 +700,21 @@ function frame(t){
 }
 function hud(){
   const ms=Math.max(0,remaining()),s=Math.ceil(ms/1000);
-  if(now()<G.startAt)$('candle').textContent='Lighting the candle…';
+  const pr=world.practice;
+  if(pr)$('candle').textContent='Practice room';
+  else if(now()<G.startAt)$('candle').textContent='Lighting the candle…';
   else $('candle').textContent=`Candle ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
-  $('candle').classList.toggle('low',s<=60&&now()>=G.startAt);
-  $('seals').textContent=`Seals ${solvedCount()} of ${NEED}`;$('charges').textContent=`Callouts ${G.charges||0}`;
-  if(!G.over&&now()>=G.startAt&&ms<=0&&isHost())net.update(code,{'g/over':'lose','g/endAt':now()});
+  $('candle').classList.toggle('low',!pr&&s<=60&&now()>=G.startAt);
+  const open=!pr&&solvedCount()>=NEED;
+  $('seals').textContent=pr?'One lock to open':open?`Stairs open: ${order().filter(escaped).length} of ${order().length} there`:`Seals ${solvedCount()} of ${NEED}`;$('charges').textContent=`Callouts ${G.charges||0}`;
+  if(!G.over&&isHost()&&now()>=G.startAt){
+    if(!pr&&ms<=0)net.update(code,{'g/over':'lose','g/endAt':now()});
+    else if(open&&order().every(escaped))net.update(code,{'g/over':'win','g/endAt':now()});
+  }
+  watchLocks();tip();
   renderNear();renderOver();
   $('ears').innerHTML=order().filter(id=>id!=uid).map(id=>{const p=names()[id],h=hearing(id),pe=peers[id];
-    const lab=!POS[id]?'not here yet':h.g<=0?'out of earshot':h.muf?'muffled, through stone':h.g>.75?'clear':'faint';
+    const lab=!POS[id]?'not here yet':h.tube?'through the speaking tube':h.g<=0?'out of earshot':h.muf?'muffled, through stone':h.g>.75?'clear':'faint';
     const v=!p.mic?' · no mic':pe&&pe.state=='connected'?'':' · voice connecting';
     return `<div class="ear" style="--hc:${p.c}"><span class="dot" style="--hc:${p.c}"></span><span>${esc(p.n)}</span><small>${lab}${v}</small><div class="bar"><i style="width:${Math.round(h.g*100)}%"></i></div></div>`}).join('')||'<p class="hint">Nobody else is here.</p>';
 }
@@ -542,10 +731,18 @@ function draw(vis,t){
   world.lecterns.forEach(l=>{if(!explored[l.y*W+l.x])return;const px=ox+l.x*TS,py=oy+l.y*TS;
     cx.fillStyle='#5a3d22';cx.fillRect(px+TS*.4,py+TS*.45,TS*.2,TS*.45);cx.fillStyle='#d8c79a';cx.beginPath();cx.moveTo(px+TS*.15,py+TS*.5);cx.lineTo(px+TS*.85,py+TS*.5);cx.lineTo(px+TS*.75,py+TS*.2);cx.lineTo(px+TS*.25,py+TS*.2);cx.fill();
     cx.strokeStyle='#8a7a50';cx.lineWidth=dpr;cx.beginPath();cx.moveTo(px+TS*.5,py+TS*.2);cx.lineTo(px+TS*.5,py+TS*.5);cx.stroke()});
+  const circ=(x,y,r,c)=>{cx.fillStyle=c;cx.beginPath();cx.arc(x,y,r,0,Math.PI*2);cx.fill()};
   world.locks.forEach(l=>{if(!explored[l.y*W+l.x])return;const px=ox+l.x*TS,py=oy+l.y*TS,ok=G.locks?.[l.id]?.solved;
-    cx.fillStyle='#2a1d12';cx.fillRect(px+TS*.08,py+TS*.12,TS*.84,TS*.1);cx.fillRect(px+TS*.08,py+TS*.12,TS*.08,TS*.76);cx.fillRect(px+TS*.84,py+TS*.12,TS*.08,TS*.76);
-    const n=l.bells.length;l.bells.forEach((b,i)=>{cx.fillStyle=METAL_C[b.m];cx.beginPath();cx.arc(px+TS*(.22+.56*i/(n-1)),py+TS*.45,TS*.07,0,Math.PI*2);cx.fill()});
-    if(ok){cx.strokeStyle='#7ed99b';cx.lineWidth=2*dpr;cx.strokeRect(px+2,py+2,TS-4,TS-4)}});
+    if(l.type=='bells'){cx.fillStyle='#2a1d12';cx.fillRect(px+TS*.08,py+TS*.12,TS*.84,TS*.1);cx.fillRect(px+TS*.08,py+TS*.12,TS*.08,TS*.76);cx.fillRect(px+TS*.84,py+TS*.12,TS*.08,TS*.76);
+      const n=l.bells.length;l.bells.forEach((b,i)=>circ(px+TS*(.22+.56*i/(n-1)),py+TS*.45,TS*.07,METAL_C[b.m]))}
+    else if(l.type=='ossuary'){cx.fillStyle='#2b2620';cx.fillRect(px+TS*.08,py+TS*.08,TS*.84,TS*.84);for(let i=0;i<16;i++)circ(px+TS*(.2+.2*(i%4)),py+TS*(.2+.2*(i>>2)),TS*.07,l.m>>i&1?'#ff9b3d':'#cfc6ae')}
+    else if(l.type=='flood'){cx.fillStyle='#123047';cx.fillRect(px,py,TS,TS);cx.fillStyle='#77756a';[[.2,.7],[.5,.45],[.75,.2]].forEach(([a,b])=>cx.fillRect(px+TS*a-TS*.08,py+TS*b-TS*.08,TS*.16,TS*.16))}
+    else{circ(px+TS*.5,py+TS*.5,TS*.38,'#6b5a26');circ(px+TS*.5,py+TS*.5,TS*.28,'#2b2414');cx.strokeStyle='#e6c35c';cx.lineWidth=2*dpr;cx.beginPath();cx.moveTo(px+TS*.5,py+TS*.5);cx.lineTo(px+TS*.5,py+TS*.25);cx.stroke()}
+    const shut=G.locks?.[l.id]?.shut;if(ok||shut){cx.strokeStyle=ok?'#7ed99b':'#ff5a3c';cx.lineWidth=2*dpr;cx.strokeRect(px+2,py+2,TS-4,TS-4)}});
+  world.banners.forEach(b=>{if(!explored[b.y*W+b.x])return;const px=ox+b.x*TS,py=oy+b.y*TS;cx.fillStyle='#3a2a18';cx.fillRect(px+TS*.15,py+TS*.05,TS*.7,TS*.07);
+    cx.fillStyle=BANNER_C[b.color];cx.beginPath();cx.moveTo(px+TS*.25,py+TS*.1);cx.lineTo(px+TS*.75,py+TS*.1);cx.lineTo(px+TS*.75,py+TS*.85);cx.lineTo(px+TS*.5,py+TS*.7);cx.lineTo(px+TS*.25,py+TS*.85);cx.fill()});
+  world.tubes.forEach(t=>t.m.forEach(m=>{if(!explored[m.y*W+m.x])return;const px=ox+m.x*TS+TS/2,py=oy+m.y*TS+TS/2,op=tubeOpen(t);
+    circ(px,py,TS*.32,op?'#c9a24a':'#6a6558');circ(px,py,TS*.18,'#120d06');if(!op){cx.fillStyle='#8a8577';cx.fillRect(px-TS*.14,py-TS*.04,TS*.28,TS*.1)}}));
   // dim what you remember but can't see now
   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(explored[y*W+x]&&!vis[y*W+x]){cx.fillStyle='#000000b8';cx.fillRect(ox+x*TS,oy+y*TS,TS+1,TS+1)}
   // callouts
@@ -575,17 +772,30 @@ function draw(vis,t){
   // minimap
   mx.fillStyle='#000';mx.fillRect(0,0,mm.width,mm.height);
   for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(explored[y*W+x]){mx.fillStyle=world.g[y][x]=='#'?'#26302c':'#56625c';mx.fillRect(x*5,y*5,5,5)}
-  world.locks.forEach(l=>{if(explored[l.y*W+l.x]){mx.fillStyle=G.locks?.[l.id]?.solved?'#7ed99b':'#b5733c';mx.fillRect(l.x*5,l.y*5,5,5)}});
+  world.locks.forEach(l=>{if(explored[l.y*W+l.x]){mx.fillStyle=G.locks?.[l.id]?.solved?'#7ed99b':G.locks?.[l.id]?.shut?'#ff5a3c':'#b5733c';mx.fillRect(l.x*5,l.y*5,5,5)}});
   world.lecterns.forEach(l=>{if(explored[l.y*W+l.x]){mx.fillStyle='#e6c35c';mx.fillRect(l.x*5,l.y*5,5,5)}});
+  world.banners.forEach(l=>{if(explored[l.y*W+l.x]){mx.fillStyle=BANNER_C[l.color];mx.fillRect(l.x*5,l.y*5,5,5)}});
+  world.tubes.forEach(t=>t.m.forEach(l=>{if(explored[l.y*W+l.x]){mx.fillStyle='#c9a24a';mx.beginPath();mx.arc(l.x*5+2.5,l.y*5+2.5,2.5,0,Math.PI*2);mx.fill()}}));
   Object.values(G.calls||{}).forEach(c=>{const age=(tn-c.t)/1000;if(age>12||age<0)return;mx.strokeStyle=names()[c.u]?.c||'#fff';mx.lineWidth=1.5;mx.beginPath();mx.arc(c.x*5,c.y*5,4+(age%1)*4,0,Math.PI*2);mx.stroke()});
   mx.fillStyle='#fff';mx.beginPath();mx.arc(me.x*5,me.y*5,2.5,0,Math.PI*2);mx.fill();
+}
+function tip(){
+  const el=$('tip'),pr=world.practice;let t='';
+  if(G.over)t='';
+  else if(pr){const n=nearest(),solo=order().length<2;
+    if(!n)t=solo?'Walk to the bell rack in the west room, then to the lectern in the east room. With friends, one of you stays at each.':'Split up: one of you to the bell rack in the west room, one to the lectern in the east room. They are out of earshot of each other.';
+    else if(n.t=='lock')t='Describe these bells out loud. The brass speaking tube right here carries your voice to the tube by the lectern.';
+    else if(n.t=='lect')t='Stand by the brass tube in this room and read the rules to whoever is at the rack.';
+    else if(n.t=='tube')t='You are at a speaking tube. Anyone at the other end hears you clearly, however far away they are.';}
+  else if(solvedCount()>=NEED)t='The stairs in the central hall are open. Everyone has to stand on them to escape.';
+  el.hidden=!t;el.textContent=t;
 }
 function label(s,x,y,col,size=13){cx.font=`600 ${size*dpr}px Rubik,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.lineWidth=4*dpr;cx.strokeStyle='#000c';cx.strokeText(s,x,y);cx.fillStyle=col;cx.fillText(s,x,y)}
 requestAnimationFrame(frame);
 setInterval(()=>{if(G&&G.started&&world&&!$('play').hidden)hud()},250);
 
 /* =============== debug hooks for automated tests =============== */
-window.__uc={get me(){return me},get world(){return world},get G(){return G},peers,hearing,setPos(x,y){me.x=x;me.y=y}};
+window.__gen=gen;window.__reroll=reroll;window.__uc={LS,get me(){return me},get world(){return world},get G(){return G},peers,hearing,setPos(x,y){me.x=x;me.y=y}};
 
 show('home');
 }
