@@ -166,7 +166,7 @@ details.plain{font-size:12px;color:#5a4a2c}details.plain summary{cursor:pointer}
       <ol class="rules">
         <li>Everyone walks the dark crypt with a lantern. You hear players clearly within 3 tiles, fading out by 8. Walls muffle.</li>
         <li><b>Locks</b> sit in some chambers: bell racks, skull walls, flooded crypts and sigil dials. The <b>rules</b> for each lock are on a <b>lectern</b> in another chamber, always out of earshot.</li>
-        <li>The person at the lock describes it. The person at the lectern reads the rules. Get your voices in range: relay through people in between, meet in a doorway, or use the brass <b>speaking tubes</b> that link far chambers.</li>
+        <li>The person at the lock describes it. The person at the lectern reads the rules. One lock's lectern is two chambers away, so its rules pass down a line of people, and voices break up at the edge of earshot. Get your voices in range: relay through people in between, meet in a doorway, or use the brass <b>speaking tubes</b> that link far chambers.</li>
         <li><b>Callouts</b> (keys 1 to 6) reach everyone and mark the map, but the party only has a few. Each sealed lock earns 2 more.</li>
         <li>Open 4 of the 5 locks, then everyone gets to the stairs in the central hall before the candle burns out. A mistake burns 45 seconds and re-rolls the lock; three mistakes seal it shut for good. A lock also re-rolls when everyone walks away from it, so someone has to stay.</li>
       </ol>
@@ -358,7 +358,9 @@ function gen(seed,practice){
   for(let j=0;j<N;j++)for(let i=0;i<N;i++)if((i!=1||j!=1)&&R()<.5){const[a,b]=pk([[2,6],[6,2]]);g[P*j+b][P*i+a]='#'}
   const all=[];for(let j=0;j<N;j++)for(let i=0;i<N;i++)all.push([i,j]);
   const far=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])>=2;
-  // Pairs: 4 sit in neighbouring chambers joined by a corridor, 10 to 11 tiles apart, so one person in the doorway can relay.
+  // Pairs: 3 sit in neighbouring chambers joined by a corridor, 10 to 11 tiles apart, so one person in the doorway can relay.
+  const CH_DOOR=5.5;// chain ends sit close to the doors into the middle chamber, so 2 people in between can carry it
+  // 1 is a telephone chain: two chambers apart through a middle chamber, no tube, so the rules pass along a line of people.
   // The 5th pair is far apart and gets its own speaking tube.
   const doors=keep.map(([i,j,dx,dy])=>({a:[i,j],b:[i+dx,j+dy],x:dx?P*i+9.5:P*i+4.5,y:dx?P*j+4.5:P*j+9.5}));
   let place=null;
@@ -367,22 +369,30 @@ function gen(seed,practice){
     const freeSpots=r=>SPOT.lock.filter(s=>{const[x,y]=at(r,s);return g[y][x]=='.'&&!used.has(r+'|'+s)&&cnt(r)<2});
     const take=(r,s)=>used.set(r+'|'+s,1);
     for(const d of sh(doors.slice())){
-      if(res.length==4)break;
+      if(res.length==3)break;
       for(const[a,b]of sh([[d.a,d.b],[d.b,d.a]])){
         const opts=[];freeSpots(a).forEach(sa=>freeSpots(b).forEach(sb=>{const[ax,ay]=at(a,sa),[bx,by]=at(b,sb),dd=Math.hypot(ax-bx,ay-by);
           if(dd>=FAR+1&&dd<=12&&Math.hypot(ax+.5-d.x,ay+.5-d.y)<=7.5&&Math.hypot(bx+.5-d.x,by+.5-d.y)<=7.5)opts.push([sa,sb])}));
         if(opts.length){const[sa,sb]=pk(opts);take(a,sa);take(b,sb);res.push([a,sa,b,sb,false]);break}
       }
     }
-    if(res.length<4)continue;
-    const fp=[];all.forEach(a=>all.forEach(b=>{if(far(a,b))freeSpots(a).forEach(sa=>freeSpots(b).forEach(sb=>fp.push([a,sa,b,sb,true])))}));
+    if(res.length<3)continue;
+    const chains=[],linked=(a,c)=>doors.some(d=>(d.a+''==a+''&&d.b+''==c+'')||(d.a+''==c+''&&d.b+''==a+''));
+    doors.forEach(d1=>doors.forEach(d2=>{if(d1===d2)return;const mid=[d1.a,d1.b].find(r=>[d2.a,d2.b].some(q=>q+''==r+''));if(!mid)return;
+      const a=[d1.a,d1.b].find(r=>r+''!=mid+''),c=[d2.a,d2.b].find(r=>r+''!=mid+'');if(a+''==c+''||linked(a,c))return;
+      freeSpots(a).forEach(sa=>freeSpots(c).forEach(sc=>{const[ax,ay]=at(a,sa),[qx,qy]=at(c,sc);
+        if(Math.hypot(ax-qx,ay-qy)>=14&&Math.hypot(ax+.5-d1.x,ay+.5-d1.y)<=CH_DOOR&&Math.hypot(qx+.5-d2.x,qy+.5-d2.y)<=CH_DOOR)chains.push([a,sa,c,sc,'chain'])}))}));
+    if(!chains.length)continue;
+    let chn=pk(chains);if(R()<.5)chn=[chn[2],chn[3],chn[0],chn[1],'chain'];take(chn[0],chn[1]);take(chn[2],chn[3]);res.splice(ri(4),0,chn);
+    const inChain=r=>r+''==chn[0]+''||r+''==chn[2]+'';
+    const fp=[];all.forEach(a=>all.forEach(b=>{if(far(a,b)&&!inChain(a)&&!inChain(b))freeSpots(a).forEach(sa=>freeSpots(b).forEach(sb=>fp.push([a,sa,b,sb,true])))}));
     if(!fp.length)continue;
     res.splice(ri(5),0,pk(fp));place=res;
   }
-  const types=sh([...TYPES,pk(TYPES)]),bannerRooms=new Set();let farPair=null;
-  place.forEach(([a,sa,b,sb,isFar],id)=>{
-    const type=types[id],l=addLock(id,type,a,at(a,sa),b,at(b,sb),`${TITLE[type]} of Saint ${names[id]}`);l.far=isFar;
-    if(isFar)farPair=[a,b,sa,sb];
+  const types=sh([...TYPES,pk(TYPES)]),bannerRooms=new Set(),chainRooms=new Set();let farPair=null;
+  place.forEach(([a,sa,b,sb,kind],id)=>{
+    const type=types[id],l=addLock(id,type,a,at(a,sa),b,at(b,sb),`${TITLE[type]} of Saint ${names[id]}`);l.far=kind===true;l.chain=kind=='chain';
+    if(l.far)farPair=[a,b,sa,sb];if(l.chain){chainRooms.add(a+'');chainRooms.add(b+'')}
     if(type=='sigil'){const opts=all.filter(r=>r+''!=a+''&&r+''!=b+''&&!bannerRooms.has(r+''));const br=pk(opts);bannerRooms.add(br+'');
       const[bx,by]=at(br,SPOT.banner);banners.push({id,x:bx,y:by,room:br,color:l.color})}
   });
@@ -392,7 +402,7 @@ function gen(seed,practice){
   for(let k=0;k<3;k++){
     let pair=null,spots=null;
     if(k==0&&farPair){pair=[farPair[0],farPair[1]];spots=[near(farPair[2]),near(farPair[3])]}
-    else for(let t=0;t<60&&!pair;t++){const a=pk(all),b=pk(all);if(far(a,b)&&!mouthRooms.has(a+'')&&!mouthRooms.has(b+''))pair=[a,b]}
+    else for(let t=0;t<60&&!pair;t++){const a=pk(all),b=pk(all);if(far(a,b)&&!mouthRooms.has(a+'')&&!mouthRooms.has(b+'')&&!chainRooms.has(a+'')&&!chainRooms.has(b+''))pair=[a,b]}
     if(!pair)break;pair.forEach(r=>mouthRooms.add(r+''));
     const m=pair.map((r,q)=>{const[x,y]=at(r,spots?spots[q]:pk(SPOT.tube));return{x,y,room:r}});
     let gate=null;if(k==2){const l=locks.find(l=>pair.some(r=>r+''==l.room+''));gate=l?l.id:0}
@@ -466,9 +476,15 @@ function attach(p,stream){
   const a=new Audio();a.srcObject=stream;a.muted=true;a.play().catch(()=>{});p.audio=a;
   const s=actx.createMediaStreamSource(stream);
   p.filt=actx.createBiquadFilter();p.filt.type='lowpass';p.filt.frequency.value=18000;
-  p.gain=actx.createGain();p.pan=actx.createStereoPanner?actx.createStereoPanner():actx.createGain();p.an=actx.createAnalyser();p.an.fftSize=512;
-  s.connect(p.filt).connect(p.gain).connect(p.pan).connect(actx.destination);s.connect(p.an);p.out=s;
+  p.hp=actx.createBiquadFilter();p.hp.type='highpass';p.hp.frequency.value=10;
+  p.gain=actx.createGain();p.drop=actx.createGain();p.pan=actx.createPanner();p.pan.panningModel='HRTF';p.pan.rolloffFactor=0;p.an=actx.createAnalyser();p.an.fftSize=512;
+  s.connect(p.filt).connect(p.hp).connect(p.gain).connect(p.drop).connect(p.pan).connect(actx.destination);s.connect(p.an);p.out=s;
+  p.nz=actx.createBufferSource();p.nz.buffer=crackle();p.nz.loop=true;p.nzg=actx.createGain();p.nzg.gain.value=0;p.nz.connect(p.nzg).connect(p.pan);p.nz.start();p.dropEnd=0;
 }
+let crackleBuf=null;
+function crackle(){if(crackleBuf)return crackleBuf;const n=actx.sampleRate,b=actx.createBuffer(1,n,n),d=b.getChannelData(0);let v=0;
+  for(let i=0;i<n;i++){v*=.6;if(Math.random()<.004)v=(Math.random()*2-1);d[i]=v+(Math.random()*2-1)*.05}return crackleBuf=b}
+function placeVoice(p,x,z){const P=p.pan;if(P.positionX){const T=actx.currentTime;P.positionX.setTargetAtTime(x,T,.05);P.positionY.setTargetAtTime(0,T,.05);P.positionZ.setTargetAtTime(z,T,.05)}else P.setPosition(x,0,z)}
 function setMute(v){muted=v;if(mic)mic.getAudioTracks().forEach(t=>t.enabled=!muted);$('mutepill').hidden=!muted}
 
 /* =============== sound effects =============== */
@@ -555,7 +571,7 @@ setInterval(()=>{
   document.querySelectorAll('[data-talk]').forEach(el=>{const id=el.dataset.talk;el.classList.toggle('talk',(id==uid?(muted?0:level(micAn)):level(peers[id]?.an))>.03)});
   document.querySelectorAll('[data-st]').forEach(el=>{const id=el.dataset.st;if(id==uid)return;const p=names()[id],pe=peers[id];
     el.textContent=!p?.mic?'no mic':pe&&pe.state=='connected'?'voice connected':pe&&pe.state=='failed'?'voice blocked, retrying':'voice connecting…'});
-  for(const id in peers){const p=peers[id];if(p.gain){p.gain.gain.value=1;p.filt.frequency.value=18000;if(p.pan.pan)p.pan.pan.value=0}}
+  for(const id in peers){const p=peers[id];if(p.gain){p.gain.gain.value=1;p.filt.frequency.value=18000;p.hp.frequency.value=10;p.drop.gain.value=1;p.nzg.gain.value=0;placeVoice(p,0,-1)}}
 },120);
 setInterval(()=>{if(!micAn||$('home').hidden)return;$('micmeter').style.width=Math.min(100,level(micAn)*600)+'%'},80);
 
@@ -566,17 +582,20 @@ function los(a,b,tx,ty){const d=Math.hypot(b.x-a.x,b.y-a.y),n=Math.max(1,Math.ce
 const solids=()=>world.solids||(world.solids=[...world.locks.filter(l=>l.type!='flood'),...world.lecterns,...world.tubes.flatMap(t=>t.m)].map(o=>({x:o.x+.5,y:o.y+.5})));
 const free=(x,y)=>solids().every(o=>Math.hypot(o.x-x,o.y-y)>.32+RAD)&&!wall(Math.floor(x-RAD),Math.floor(y-RAD))&&!wall(Math.floor(x+RAD),Math.floor(y-RAD))&&!wall(Math.floor(x-RAD),Math.floor(y+RAD))&&!wall(Math.floor(x+RAD),Math.floor(y+RAD));
 function other(id){const p=POS[id];if(!p)return null;const d=disp[id]||(disp[id]={x:p.x,y:p.y});return d}
-const TUBE_R=1.6;
+const TUBE_R=1.15;// stand right at the mouth
 function tubeLink(a,b){
   const near=(p,m)=>Math.hypot(p.x-m.x-.5,p.y-m.y-.5)<TUBE_R;
   return world.tubes.some(t=>tubeOpen(t)&&((near(a,t.m[0])&&near(b,t.m[1]))||(near(a,t.m[1])&&near(b,t.m[0]))));
 }
 function hearing(id){
-  const o=other(id);if(!o)return{g:0,muf:false,pan:0,d:99};
+  const o=other(id);if(!o)return{g:0,muf:false,d:99,edge:0,lx:0,lz:-1};
   const d=Math.hypot(o.x-me.x,o.y-me.y);let g=d<=NEAR?1:d>=FAR?0:1-(d-NEAR)/(FAR-NEAR);
   const muf=g>0&&!los(me,o);if(muf)g*=.35;
-  if(tubeLink(me,o))return{g:1,muf:false,pan:0,d,tube:true};
-  const Rv=rightV(),dd=Math.max(d,.01);return{g,muf,pan:clamp(((o.x-me.x)*Rv.x+(o.y-me.y)*Rv.y)/dd,-1,1)*.7,d};
+  if(tubeLink(me,o))return{g:1,muf:false,d,tube:true,edge:0,lx:0,lz:-1};
+  // where the voice comes from, in your own frame (x = right, -z = ahead), and how close it is to breaking up
+  const F=fwd(),Rv=rightV(),dd=Math.max(d,.01),rx=o.x-me.x,ry=o.y-me.y;
+  const edge=g>0?clamp((d-5)/(FAR-5),0,1)+(muf?.35:0):0;
+  return{g,muf,d,edge:Math.min(1,edge),lx:(rx*Rv.x+ry*Rv.y)/dd,lz:-(rx*F.x+ry*F.y)/dd};
 }
 const remaining=()=>G?DURATION-(now()-G.startAt)-(G.strikes||0)*STRIKE:0;
 const solvedCount=()=>Object.values(G?.locks||{}).filter(l=>l.solved).length;
@@ -672,7 +691,7 @@ function renderNear(){
     el.innerHTML=`<h3>${l.name}</h3>${st.solved?`<p class="muted">Sealed by ${who(st.solved)}. This lock is done.</p>`:st.shut?`<p class="muted" style="color:var(--red)">Three mistakes. This lock has sealed itself shut for good.</p>`:`<p class="hint">${U.help}</p>`}${U.body(l,off)}
       ${st.solved||st.shut?'':`<p class="hint">${st.strikes&&!world.practice?`<b style="color:var(--red)">${left} mistake${left>1?'s':''} left before it seals shut.</b> `:''}<span class="reroll">↻ re-rolls on a mistake or when left alone</span></p>`}`;
   }else if(n.t=='lect'){const l=world.locks[n.o.id],st=G.locks?.[l.id]||{};el.className='gold';
-    el.innerHTML=`<h3>Lectern</h3><p class="muted">For the <b>${l.name}</b>.${st.solved?' That lock is already sealed.':''}</p>${LOCKUI[l.type].lect(l)}`;
+    el.innerHTML=`<h3>Lectern</h3><p class="muted">For the <b>${l.name}</b>.${st.solved?' That lock is already sealed.':''}</p>${l.chain?'<p class="hint">Its lock is two chambers away with no tube. Pass the rules down a line of people.</p>':''}${LOCKUI[l.type].lect(l)}`;
   }else if(n.t=='banner'){const b=n.o,l=world.locks[b.id];
     el.innerHTML=`<h3>Banner</h3><p><span class="swatch" style="background:${BANNER_C[b.color]}"></span>A <b>${b.color}</b> banner hangs here, stitched with the name of the <b>${l.name}</b>.</p>`;
   }else{const{t,k}=n.o,o=t.m[1-k],open=tubeOpen(t);
@@ -742,7 +761,10 @@ function frame(t){
   for(const id in POS){if(id==uid)continue;const p=POS[id],d=other(id);const k=1-Math.pow(.0005,dt);d.x+=(p.x-d.x)*k;d.y+=(p.y-d.y)*k;if(Math.hypot(p.x-d.x,p.y-d.y)>3){d.x=p.x;d.y=p.y}}
   // voice levels
   for(const id in peers){const p=peers[id];if(!p.gain)continue;const h=hearing(id),T=actx.currentTime;
-    p.gain.gain.setTargetAtTime(h.g,T,.08);p.filt.frequency.setTargetAtTime(h.muf?450:18000,T,.08);if(p.pan.pan)p.pan.pan.setTargetAtTime(h.pan,T,.1)}
+    p.gain.gain.setTargetAtTime(h.g,T,.08);p.filt.frequency.setTargetAtTime(h.muf?450:h.tube?3200:18000-h.edge*15500,T,.08);p.hp.frequency.setTargetAtTime(h.tube?550:10,T,.08);placeVoice(p,h.lx,h.lz);
+    // near the edge of earshot the line breaks up: words drop out and crackle creeps in
+    if(t>p.dropEnd&&Math.random()<h.edge*h.edge*4*dt)p.dropEnd=t+70+Math.random()*190;
+    p.drop.gain.setTargetAtTime(t<p.dropEnd?0:1,T,.008);p.nzg.gain.setTargetAtTime(h.g>0?h.edge*Math.min(1,level(p.an)*12)*.35*Math.max(h.g,.25):0,T,.03)}
   // what you can see, for the map
   const R=Math.ceil(LIGHT);
   for(let y=Math.floor(me.y)-R;y<=Math.floor(me.y)+R;y++)for(let x=Math.floor(me.x)-R;x<=Math.floor(me.x)+R;x++){
@@ -767,7 +789,7 @@ function hud(){
   watchLocks();tip();
   renderNear();renderOver();
   $('ears').innerHTML=order().filter(id=>id!=uid).map(id=>{const p=names()[id],h=hearing(id),pe=peers[id];
-    const lab=!POS[id]?'not here yet':h.tube?'through the speaking tube':h.g<=0?'out of earshot':h.muf?'muffled, through stone':h.g>.75?'clear':'faint';
+    const lab=!POS[id]?'not here yet':h.tube?'through the speaking tube':h.g<=0?'out of earshot':h.muf?'muffled, through stone':h.g>.75?'clear':h.edge>.45?'breaking up':'faint';
     const v=!p.mic?' · no mic':pe&&pe.state=='connected'?'':' · voice connecting';
     return `<div class="ear" style="--hc:${p.c}"><span class="dot" style="--hc:${p.c}"></span><span>${esc(p.n)}</span><small>${lab}${v}</small><div class="bar"><i style="width:${Math.round(h.g*100)}%"></i></div></div>`}).join('')||'<p class="hint">Nobody else is here.</p>';
 }
@@ -938,7 +960,7 @@ function build3D(){
     const open=tubeOpen(tb),brass=mat(open?0xb8902e:0x6e6a60);
     const pipe=new T.Mesh(new T.CylinderGeometry(.06,.06,WALL_H,6),brass);pipe.position.set(0,WALL_H/2,-.25);g.add(pipe);
     const elbow=new T.Mesh(new T.CylinderGeometry(.06,.06,.3,6),brass);elbow.rotation.x=Math.PI/2;elbow.position.set(0,1.15,-.12);g.add(elbow);
-    const horn=new T.Mesh(new T.CylinderGeometry(.16,.06,.22,8,1,true),mat(open?0xd9b04a:0x6e6a60,{side:T.DoubleSide}));horn.rotation.x=Math.PI/2;horn.position.set(0,1.15,.06);g.add(horn);
+    const horn=new T.Mesh(new T.CylinderGeometry(.16,.06,.22,8,1,true),new T.MeshLambertMaterial({color:open?0xd9b04a:0x6e6a60,side:T.DoubleSide}));m.horn=horn.material;horn.rotation.x=Math.PI/2;horn.position.set(0,1.15,.06);g.add(horn);
     if(!open)for(let i=0;i<5;i++){const r=new T.Mesh(new T.DodecahedronGeometry(.07+i%2*.03),mat(0x7d786c));r.position.set((i-2)*.09,.05,.05+(i%3)*.06);g.add(r)}
     tb.mesh=g;tb.meshOpen=open}));
   world.locks.forEach(l=>buildLock(l));
@@ -1005,7 +1027,7 @@ function draw3D(t){
   R3.flames.forEach((f,i)=>{f.scale.y=1+.18*Math.sin(t/70+i*1.7);f.scale.x=f.scale.z=1+.08*Math.sin(t/53+i)});
   // locks, tubes, stairs, callouts
   world.locks.forEach(l=>{buildLock(l);const o=R3.lockObjs[l.id];o.swing.forEach((p,i)=>p.rotation.z=Math.sin(sec*1.4+i)*.05);if(o.hand)o.hand.rotation.z=-sec*.6});
-  world.tubes.forEach(tb=>{if(tb.mesh&&tb.meshOpen!==tubeOpen(tb))R3.world=null});// rebuild next frame when rubble clears
+  world.tubes.forEach(tb=>{if(tb.mesh&&tb.meshOpen!==tubeOpen(tb))R3.world=null;tb.m.forEach(m=>{if(m.horn)m.horn.emissive.setHex(tubeOpen(tb)&&Math.hypot(me.x-m.x-.5,me.y-m.y-.5)<TUBE_R?0x7a5414:0)})});// rebuild next frame when rubble clears
   const open=!world.practice&&solvedCount()>=NEED;R3.stairs.grate.visible=!open;R3.stairs.gl.visible=open;R3.stairs.gl.material.opacity=.6+.25*Math.sin(t/300);
   const live=new Set();
   Object.entries(G.calls||{}).forEach(([k,c])=>{const age=(tn-c.t)/1000;if(age>12||age<0)return;live.add(k);const b=R3.callObjs[k]||(R3.callObjs[k]=callBeam(k,c));
@@ -1019,7 +1041,7 @@ requestAnimationFrame(frame);
 setInterval(()=>{if(G&&G.started&&world&&!$('play').hidden)hud()},250);
 
 /* =============== debug hooks for automated tests =============== */
-window.__gen=gen;window.__reroll=reroll;window.__uc={LS,get me(){return me},get world(){return world},get G(){return G},peers,hearing,setPos(x,y,a){me.x=x;me.y=y;if(a!=null)view.yaw=a},view};
+window.__gen=gen;window.__reroll=reroll;window.__uc={LS,get me(){return me},get world(){return world},get G(){return G},peers,hearing,attach,setPos(x,y,a){me.x=x;me.y=y;if(a!=null)view.yaw=a},view};
 
 show('home');
 }
