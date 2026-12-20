@@ -197,8 +197,22 @@ details.plain{font-size:12px;color:#5a4a2c}details.plain summary{cursor:pointer}
 #near.gold .ossbook b{font:700 17px 'Grenze Gotisch',serif;color:#3a2408}
 .oss.big button{filter:saturate(.5) sepia(.45) brightness(.82)}
 #near.gold .sigt th,#near.gold .sigt td{border-color:#6b4f2477}
-#near.gold .flood .stone{background:#6b5d40}#near.gold .flood .water{background:#3a3326}
+#near.gold .flood .stone{background:#d8c89c;box-shadow:inset 0 0 0 1px #6b5a3a}#near.gold .flood .water{background:#2a241a}
 .swatch{border-radius:0;filter:saturate(.6)}
+
+/* lectern how-to and sentence rules */
+.howto{margin:0 0 4px;padding-left:20px;display:grid;gap:5px}
+.howto li{font-family:'IM Fell English',serif;font-size:15px;line-height:1.35}
+.srules{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.srules li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:6px;padding:6px 2px;border-bottom:1px solid #6b4f2455}
+.srules .no{font:700 20px 'Grenze Gotisch',serif;color:#5a3a10}
+.srules p{margin:0;font-family:'IM Fell English',serif;font-size:16px;line-height:1.3;color:#2a1e0e}
+.srules u{text-decoration:none;border-bottom:1.5px solid #3b2a14;font-style:italic}
+.srules .kw{font-weight:700;white-space:nowrap}
+.srules .sw{display:inline-block;width:10px;height:10px;margin-right:3px;border:1px solid #3b2a14;vertical-align:0}
+.srules .mini{display:flex;align-items:center;gap:2px;margin-top:3px;opacity:.75;transform-origin:left;}
+.srules .mini .ic{transform:scale(.8)}.srules .mini .arr{margin:0 4px;color:#5a3a10}
+.dotk{display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid #5a4424;vertical-align:-1px}.dotk.on{background:#2a1a08;border-color:#2a1a08}.dotk.tgt{outline:1.5px solid #8a1f10;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -714,36 +728,38 @@ function icBell({m,k,r}){const f=m?METAL_C[m]:'#e9dcb6',st=m?'#0008':'#5a4a2c';
   return `<svg class="ic" width="26" height="32" viewBox="0 0 26 32" aria-hidden="true">${r?`<rect x="11" y="0" width="4" height="9" fill="${ROPE_C[r]}" stroke="#0009" stroke-width=".8"/>`:'<rect x="12" y="3" width="2" height="6" fill="#5a4a2c"/>'}<path d="M4 26 Q4 10 13 9 Q22 10 22 26 L25 29 H1 Z" fill="${f}" stroke="${st}" stroke-width="1.6" ${m?'':'stroke-dasharray="3 2"'}/>${k===1?'<path d="M12 12 L15 17 L11 21 L14 26" stroke="#111" stroke-width="2" fill="none"/>':''}${k===0?'<path d="M12 12 L15 17 L11 21 L14 26" stroke="#111" stroke-width="2" fill="none" opacity=".35"/><path d="M5 27 L21 11" stroke="#c0392b" stroke-width="2.5"/>':''}</svg>`}
 const ORD_SHORT={first:'1st',second:'2nd',third:'3rd',last:'last'};
 const icSlots=o=>`<b class="pos">${ORD_SHORT[o]}</b>`;
+// make the important words in a rule stand out like inked marks: metals, rope colours, positions, numbers
+const inkRule=t=>esc(t).replace(/\b(iron|bronze|silver|gold)\b/g,'<b class="kw">$1</b>').replace(/\b(red|blue|white|black)( ropes?)/g,(m,c,r)=>`<b class="kw"><i class="sw" style="background:${ROPE_C[c]}"></i>${c}${r}</b>`)
+  .replace(/\b(first|second|third|last)\b/g,'<u>$1</u>').replace(/\b(cracked|not|no|none|exactly one|more than one|two or more|Otherwise)\b/g,'<b>$1</b>');
 const icTok=k=>k.bell?icBell(k.bell):k.s?icSlots(k.s):`<b class="badge${k.n=='else'?' else':''}">${k.n=='else'?'else':k.n}</b>`;
 const icRow=(ic,t,i)=>`<li class="irule" title="${t}"><span class="no">${i+1}</span><span class="cond">${ic[0].map(icTok).join('')}</span><span class="then">→<svg class="ic" width="22" height="26" viewBox="0 0 22 26" aria-hidden="true"><path d="M4 20 Q4 7 11 6 Q18 7 18 20 L21 23 H1 Z" fill="#e6c35c" stroke="#5a4410"/><path d="M0 8 Q-2 13 0 18 M22 8 Q24 13 22 18" stroke="#e6c35c" fill="none" stroke-width="1.5"/></svg></span><span class="res">${ic[1].map(icTok).join('')}</span></li>`;
 const skullSvg=lit=>`<svg width="44" height="52" viewBox="0 0 44 52" aria-hidden="true">${lit?'<rect x="18" y="4" width="8" height="12" rx="1.5" fill="#efe6cf"/><path d="M22 -3 Q27 4 22 6 Q17 4 22 -3Z" fill="#ffb347"/><circle cx="22" cy="2" r="9" fill="#ffb34733"/>':''}<path d="M8 32 Q6 16 22 16 Q38 16 36 32 L34 38 Q33 42 29 42 L29 47 H15 L15 42 Q11 42 10 38 Z" fill="#d9d0b6" stroke="#0007"/><ellipse cx="16" cy="30" rx="4.5" ry="5" fill="#211c16"/><ellipse cx="28" cy="30" rx="4.5" ry="5" fill="#211c16"/><path d="M22 34 L20 38 H24 Z" fill="#211c16"/><path d="M17 44 V47 M20 44 V47 M24 44 V47 M27 44 V47" stroke="#0006"/></svg>`;
 const LOCKUI={
   bells:{
-    help:'Describe the bells, left to right. The lectern says which to ring.',
+    help:'Describe each bell left to right: metal, rope colour, cracked or not. The lectern says which one to ring.',
     body:(l,off)=>`<div class="bells">${l.bells.map((b,i)=>`<button class="bell" data-in="${i}" ${off} aria-label="${b.m} bell, ${b.k?'cracked':'whole'}, ${b.r} rope">${bellSvg(b)}<small>${b.m}${b.k?'<br>cracked':''}</small></button>`).join('')}</div>`,
-    lect:l=>`<p class="muted">First row that matches the rack wins.</p><ol class="irules">${l.ics.map((ic,i)=>icRow(ic,l.rules[i],i)).join('')}</ol>
-      <p class="legend"><b class="badge">2+</b> two or more <b class="badge">1</b> exactly one <b class="badge">0</b> none <b class="pos">2nd</b> position, counting from the left ${icBell({})} any bell</p>
-      <details class="plain"><summary>Read as sentences</summary><ol class="lect">${l.rules.map(r=>`<li>${r}</li>`).join('')}</ol></details>`,
+    lect:l=>`<ol class="howto"><li>Ask the person at the rack to describe every bell, <b>left to right</b>: its metal, its rope colour, and whether it is cracked.</li><li>Read the rules <b>from the top</b>. Do the <b>first one that is true</b> and ignore the rest.</li></ol>
+      <ol class="srules">${l.ics.map((ic,i)=>`<li><span class="no">${i+1}</span><div><p>${inkRule(l.rules[i])}</p><span class="mini">${ic[0].map(icTok).join('')}<span class="arr">→</span>${ic[1].map(icTok).join('')}</span></div></li>`).join('')}</ol>`,
     input:(l,i)=>i===l.ans?'solve':'strike'},
   ossuary:{
-    help:'Describe the lit candles. The wall may be turned.',
+    help:'Say which skulls have a lit candle, row by row. The lectern says which skull to press.',
     body:(l,off)=>`<div class="oss big">${Array.from({length:16},(_,i)=>`<button data-in="${i}" ${off} class="${l.m>>i&1?'lit':''}" aria-label="skull ${i+1}${l.m>>i&1?', candle lit':''}">${skullSvg(l.m>>i&1)}</button>`).join('')}</div>`,
-    lect:l=>`<p class="muted">Match the lit candles. The wall may be turned ↻. Press the ringed skull.</p><div class="ossbook">${l.pats.map((p,k)=>`<div><b>${'ABCDEFGH'[k]}</b>${ossGrid(p.m,p.t)}</div>`).join('')}</div>`,
+    lect:l=>`<ol class="howto"><li>Ask which skulls on the wall have a <b>lit candle</b>, row by row. On this page a filled dot <i class="dotk on"></i> is a lit candle and an empty dot <i class="dotk"></i> is dark.</li><li>Find the one pattern below with the same lit candles. <b>The wall may be turned</b> a quarter or half turn, so try turning the page in your head.</li><li>Tell them to press the skull with the <b>red ring</b> <i class="dotk tgt"></i>, counting from the same turned corner.</li></ol><div class="ossbook">${l.pats.map((p,k)=>`<div><b>${'ABCDEFGH'[k]}</b>${ossGrid(p.m,p.t)}</div>`).join('')}</div>`,
     input:(l,i)=>i===l.ans?'solve':'strike'},
   flood:{
-    help:'Only some stones hold. Let the lectern steer you to the far edge.',
+    help:'Most of this is deep water. Tell the lectern where you are and where the carved skull is. They steer you to the far edge.',
     body:(l,off)=>{const s=LS.flood&&LS.flood.id==l.id&&LS.flood.v==l.v?LS.flood:(LS.flood={id:l.id,v:l.v,pos:l.start,seen:[l.start+'']});let h='';
       for(let y=0;y<6;y++)for(let x=0;x<6;x++){const k=x+','+y,isMe=s.pos+''==k,adj=Math.abs(x-s.pos[0])+Math.abs(y-s.pos[1])==1,mk=l.mark+''==k;
         h+=`<button data-in="${k}" class="${s.seen.includes(k)?'stone':'water'}${isMe?' me':''}${mk?' mark':''}" ${adj&&!off?'':'disabled'} aria-label="tile ${x+1}, ${y+1}">${isMe?'●':mk?'☠':''}</button>`}
       return `<p class="hint" style="text-align:center">Far edge</p><div class="flood">${h}</div><p class="hint" style="text-align:center">Your stone is ● · a skull is carved at ☠</p>`},
     lect:l=>{let h='';for(let y=0;y<6;y++)for(let x=0;x<6;x++){const k=x+','+y;h+=`<span class="${l.path.includes(k)?'stone':'water'}${l.mark+''==k?' mark':''}">${l.start+''==k?'S':l.mark+''==k?'☠':''}</span>`}
-      return `<p class="muted">Safe stones from S to the far edge. ☠ is carved on their floor too.</p><p class="hint" style="text-align:center">Far edge</p><div class="flood map">${h}</div>`},
+      return `<ol class="howto"><li>The light squares are the <b>only safe stones</b>. Everything dark is deep water.</li><li><b>S</b> is where the person in the crypt starts, at the bottom. The <b>☠</b> square is carved on their floor too, so you can both line the map up.</li><li>Guide them one step at a time (forward, left, right, back) until they reach the <b>far edge</b> at the top. One wrong step and the crypt re-floods.</li></ol><p class="hint" style="text-align:center">Far edge</p><div class="flood map">${h}</div>`},
     input:(l,k)=>{const s=LS.flood;if(!l.path.includes(k)){LS.flood=null;return'strike'}s.pos=k.split(',').map(Number);if(!s.seen.includes(k))s.seen.push(k);return s.pos[1]==0?'solve':'step'}},
   sigil:{
-    help:'Three sigils, in order. The lectern needs this number and the banner colour.',
+    help:'Read out the number on the frame. The lectern also needs this saint\'s banner colour from another chamber. Then press the three sigils they describe.',
     body:(l,off)=>{const s=LS.sigil&&LS.sigil.id==l.id&&LS.sigil.v==l.v?LS.sigil:(LS.sigil={id:l.id,v:l.v,seq:[]});
       return `<p class="dialno">Scratched on the frame: <b>${l.n}</b></p><div class="dial">${l.dial.map(i=>`<button data-in="${i}" ${off} aria-label="sigil ${i+1}">${sigSvg(i)}</button>`).join('')}</div><p class="pips">${[0,1,2].map(i=>`<i class="${i<s.seq.length?'on':''}">${i<s.seq.length?sigSvg(s.seq[i],18):i+1}</i>`).join('')}</p>`},
-    lect:l=>{const c=CONDS[l.ci];return `<p class="muted">Banner colour + scratched number → three sigils, in order.</p>
+    lect:l=>{const c=CONDS[l.ci];return `<ol class="howto"><li>Someone must find this saint's <b>banner</b>. It hangs in a <b>third chamber</b>. Get its <b>colour</b>.</li><li>Ask the person at the dial for the <b>number scratched on its frame</b>.</li><li>Find the banner's row, then the column for that number. Describe those <b>three sigils</b> by shape, left to right. They press them in that order.</li></ol>
       <table class="sigt"><tr><th>Banner</th><th>Number ${c.a}</th><th>Number ${c.b}</th></tr>${BANNERS.map(b=>`<tr><td><span class="swatch" style="background:${BANNER_C[b]}"></span>${b}</td>${l.table[b].map(q=>`<td>${q.map(i=>sigSvg(i,22)).join('')}</td>`).join('')}</tr>`).join('')}</table>`},
     input:(l,i)=>{const s=LS.sigil;if(l.ans[s.seq.length]!==i){LS.sigil=null;return'strike'}s.seq.push(i);return s.seq.length==3?'solve':'step'}},
 };
