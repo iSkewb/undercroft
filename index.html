@@ -70,6 +70,12 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .toast{background:#000c;border:1px solid #ffffff33;border-radius:10px;padding:6px 14px;font-size:14px;animation:fade 4s forwards}
 @keyframes fade{0%,80%{opacity:1}100%{opacity:0}}
 .big-over{position:absolute;inset:0;display:grid;place-items:center;background:#000a}
+#scare{position:absolute;inset:0;background:#000;display:grid;place-items:center;pointer-events:none;z-index:5}
+#scare canvas{height:min(80vh,80vw);image-rendering:pixelated}
+#scare.go{animation:scare 1.7s steps(12) forwards}#scare.go canvas{animation:lunge 1.7s steps(10) forwards}
+@keyframes scare{0%{background:#300}8%{background:#000}60%{opacity:1}100%{opacity:0}}
+@keyframes lunge{0%{transform:scale(.6) translateY(6%)}15%{transform:scale(1.35)}22%{transform:scale(1.3) translateX(-1%)}28%{transform:scale(1.32) translateX(1%)}100%{transform:scale(1.4)}}
+.pill.ghost{color:#9fc4ff;border-color:#9fc4ff}
 .big-over .box{max-width:420px;text-align:center;justify-items:center}
 
 aside{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:14px;display:grid;gap:14px;align-content:start}
@@ -167,6 +173,7 @@ details.plain{font-size:12px;color:#5a4a2c}details.plain summary{cursor:pointer}
         <li>Everyone walks the dark crypt with a lantern. You hear players clearly within 3 tiles, fading out by 8. Walls muffle.</li>
         <li><b>Locks</b> sit in some chambers: bell racks, skull walls, flooded crypts and sigil dials. The <b>rules</b> for each lock are on a <b>lectern</b> in another chamber, always out of earshot.</li>
         <li>The person at the lock describes it. The person at the lectern reads the rules. One lock's lectern is two chambers away, so its rules pass down a line of people, and voices break up at the edge of earshot. Get your voices in range: relay through people in between, meet in a doorway, or use the brass <b>speaking tubes</b> that link far chambers.</li>
+        <li><b>The Warden</b> wakes after a minute. It wanders, walks toward voices and hunts anyone it sees. Whisper and it can only hear you up close. If it catches you, you're out for the rest of the run: you can still watch and listen, but nobody can hear you.</li>
         <li><b>Callouts</b> (keys 1 to 6) reach everyone and mark the map, but the party only has a few. Each sealed lock earns 2 more.</li>
         <li>Open 4 of the 5 locks, then everyone gets to the stairs in the central hall before the candle burns out. A mistake burns 45 seconds and re-rolls the lock; three mistakes seal it shut for good. A lock also re-rolls when everyone walks away from it, so someone has to stay.</li>
       </ol>
@@ -202,12 +209,13 @@ details.plain{font-size:12px;color:#5a4a2c}details.plain summary{cursor:pointer}
 <div id="play" hidden>
   <div class="stage">
     <canvas id="cv"></canvas>
-    <div class="topbar"><span id="candle" class="pill"></span><span id="seals" class="pill"></span><span id="charges" class="pill"></span><span id="mutepill" class="pill" hidden>Muted</span></div>
+    <div class="topbar"><span id="candle" class="pill"></span><span id="seals" class="pill"></span><span id="charges" class="pill"></span><span id="mutepill" class="pill" hidden>Muted</span><span id="noisepill" class="pill" hidden></span></div>
     <div id="toasts"></div>
     <div id="tip" hidden></div>
     <canvas id="mm"></canvas>
     <div class="keys">Click to look · WASD move · ←→ turn · E free mouse · 1–6 callouts · M mute</div>
     <div id="over" class="big-over" hidden></div>
+    <div id="scare" hidden><canvas id="scarecv" width="48" height="60"></canvas></div>
   </div>
   <aside>
     <div id="near" hidden></div>
@@ -521,6 +529,7 @@ async function enter(c){
   net.bye(c,['g/names/'+uid,'pos/'+uid]);
   watchers.push(net.watch(c,'g',v=>{G=v;onG()}));
   watchers.push(net.watch(c,'pos',v=>{POS=v||{}}));
+  watchers.push(net.watch(c,'wd',v=>{WD=v}));
   watchers.push(net.watch(c,'sig/'+uid,inbox));
 }
 $('leave').onclick=()=>{watchers.forEach(f=>f());watchers=[];net.update(code,{['g/names/'+uid]:null,['pos/'+uid]:null});Object.keys(peers).forEach(closePeer);code=null;G=null;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}show('home')};
@@ -535,7 +544,7 @@ function onG(){
     world=gen(G.seed,G.mode=='practice');seedFor=G.seed;LS.flood=LS.sigil=null;explored=new Uint8Array(W*H);seenCalls=new Set(Object.keys(G.calls||{}));
     const i=order().indexOf(uid),sp=[[-.8,-.8],[.8,-.8],[-.8,.8],[.8,.8],[0,-1.2],[0,1.2]][Math.max(0,i)%6];
     me.x=world.stairs.x+.5+sp[0];me.y=world.stairs.y+.5+sp[1];sentX=-1;view.yaw=Math.atan2(sp[0],sp[1]);view.pitch=0;
-    show('play');resize();nearKey='';
+    show('play');resize();nearKey='';wardenReset();scared=false;
   }
   world.locks.forEach(l=>{const v=G.locks?.[l.id]?.v||0;if(v!==l.v)reroll(l,v)});
   diffEvents(prevG,G);prevG=G;
@@ -548,6 +557,7 @@ function diffEvents(a,b){
     if(x.solved&&!y.solved){chime();toast(`${who(x.solved)} sealed the ${l.name}.`)}
     if((x.strikes||0)>(y.strikes||0)){clang();toast(x.shut&&!y.shut?`The ${l.name} sealed itself shut after three mistakes.`:`A mistake at the ${l.name}. It re-rolls.${world.practice?'':' The candle gutters.'}`)}});
   if(!world.practice&&solvedCount()>=NEED&&Object.values(LA).filter(l=>l.solved).length<NEED){chime();toast('The stairs in the central hall are open. Everyone get to them!')}
+  Object.keys(b.dead||{}).forEach(id=>{if(!(a.dead||{})[id]){if(id==uid)caughtScare();else{toast(`${who(id)} was taken by the Warden.`);tone(70,1.2,'sawtooth',.12,.5)}}});
   for(const[k,c]of Object.entries(b.calls||{}))if(!seenCalls.has(k)){seenCalls.add(k);bellSfx(c.k);toast(`${who(c.u)}: ${CALLS[c.k]}`)}
 }
 const who=u=>u==uid?'You':esc(names()[u]?.n||'Someone');
@@ -561,10 +571,10 @@ function renderLobby(){
     return `<li><span class="dot" data-talk="${id}" style="--hc:${p.c}"></span>${esc(p.n)}${id==G.host?' <span class="hint">(host)</span>':''}<small data-st="${id}">${st}</small></li>`}).join('');
   $('start').hidden=$('practice').hidden=!isHost();$('lobbynote').textContent=isHost()?`${order().length} in the room. Best with 4 to 6.`:'Waiting for the host to start.';
 }
-const begin=mode=>net.update(code,{'g/mode':mode,'g/started':true,'g/seed':Math.random()*2**31|0,'g/startAt':now()+1500,'g/strikes':0,'g/charges':mode?9:START_CHARGES,'g/locks':null,'g/calls':null,'g/over':null,'g/why':null,'pos':null});
+const begin=mode=>net.update(code,{'g/mode':mode,'g/started':true,'g/seed':Math.random()*2**31|0,'g/startAt':now()+1500,'g/strikes':0,'g/charges':mode?9:START_CHARGES,'g/locks':null,'g/calls':null,'g/over':null,'g/why':null,'g/dead':null,'pos':null,'wd':null});
 $('practice').onclick=()=>begin('practice');
 $('start').onclick=()=>{
-  net.update(code,{'g/mode':null,'g/why':null,'g/started':true,'g/seed':Math.random()*2**31|0,'g/startAt':now()+1500,'g/strikes':0,'g/charges':START_CHARGES,'g/locks':null,'g/calls':null,'g/over':null,'pos':null});
+  net.update(code,{'g/mode':null,'g/why':null,'g/started':true,'g/seed':Math.random()*2**31|0,'g/startAt':now()+1500,'g/strikes':0,'g/charges':START_CHARGES,'g/locks':null,'g/calls':null,'g/over':null,'g/dead':null,'pos':null,'wd':null});
 };
 setInterval(()=>{
   if(!G||G.started||$('lobby').hidden)return;
@@ -588,7 +598,7 @@ function tubeLink(a,b){
   return world.tubes.some(t=>tubeOpen(t)&&((near(a,t.m[0])&&near(b,t.m[1]))||(near(a,t.m[1])&&near(b,t.m[0]))));
 }
 function hearing(id){
-  const o=other(id);if(!o)return{g:0,muf:false,d:99,edge:0,lx:0,lz:-1};
+  const o=other(id);if(!o||(dead(id)&&!dead(uid)))return{g:0,muf:false,d:99,edge:0,lx:0,lz:-1,gone:!!o};
   const d=Math.hypot(o.x-me.x,o.y-me.y);let g=d<=NEAR?1:d>=FAR?0:1-(d-NEAR)/(FAR-NEAR);
   const muf=g>0&&!los(me,o);if(muf)g*=.35;
   if(tubeLink(me,o))return{g:1,muf:false,d,tube:true,edge:0,lx:0,lz:-1};
@@ -622,7 +632,7 @@ function renderCalls(){
 }
 $('calls').onclick=e=>{const b=e.target.closest('[data-call]');if(b&&!b.disabled)callout(+b.dataset.call)};
 function callout(k){
-  if(!G||(G.charges||0)<=0||G.over||now()<G.startAt)return;
+  if(!G||(G.charges||0)<=0||G.over||now()<G.startAt||dead(uid))return;
   const key=Date.now().toString(36)+uid;
   const upd={'g/charges':G.charges-1,['g/calls/'+key]:{u:uid,k,x:+me.x.toFixed(2),y:+me.y.toFixed(2),t:now()}};
   Object.entries(G.calls||{}).forEach(([kk,c])=>{if(now()-c.t>30e3)upd['g/calls/'+kk]=null});
@@ -683,6 +693,7 @@ const LOCKUI={
     input:(l,i)=>{const s=LS.sigil;if(l.ans[s.seq.length]!==i){LS.sigil=null;return'strike'}s.seq.push(i);return s.seq.length==3?'solve':'step'}},
 };
 function renderNear(){
+  if(dead(uid)){$('near').hidden=true;nearKey='';return}
   const n=nearest(),st=n&&n.t=='lock'?G.locks?.[n.o.id]||{}:null;
   const k=n?n.t+(n.o.id??'')+(n.o.v??'')+(n.o.t?.id??'')+(n.o.k??'')+JSON.stringify(G.locks||{})+JSON.stringify(LS)+G.over:'';
   if(k===nearKey)return;nearKey=k;const el=$('near');
@@ -717,7 +728,7 @@ const attended={};
 function watchLocks(){
   if(!isHost()||G.over||now()<G.startAt)return;const upd={};
   world.locks.forEach(l=>{const st=G.locks?.[l.id]||{};if(st.solved||st.shut)return;
-    const here=order().some(id=>{const p=id==uid?me:POS[id];return p&&Math.hypot(p.x-l.x-.5,p.y-l.y-.5)<REACH+.3});
+    const here=living().some(id=>{const p=id==uid?me:POS[id];return p&&Math.hypot(p.x-l.x-.5,p.y-l.y-.5)<REACH+.3});
     if(attended[l.id]&&!here)upd['g/locks/'+l.id+'/v']=(st.v||0)+1;attended[l.id]=here});
   if(Object.keys(upd).length)net.update(code,upd);
 }
@@ -734,8 +745,8 @@ const escaped=id=>{const p=id==uid?me:POS[id];return p&&Math.hypot(p.x-world.sta
 function renderOver(){
   const el=$('over');if(!G.over){el.hidden=true;return}
   if(!el.hidden&&el.dataset.k==G.over)return;el.dataset.k=G.over;el.hidden=false;if(document.pointerLockElement)document.exitPointerLock();
-  el.innerHTML=`<div class="box"><h2>${G.over=='practice'?'Practice done':G.over=='win'?'Down the stairs':G.why=='shut'?'The crypt seals itself':'The candle dies'}</h2><p class="muted">${G.over=='practice'?'That is the whole trick: the lock and its rules are never in earshot, so you bridge the gap with tubes, relays and callouts. The real crypt has four kinds of lock.':`${Math.min(solvedCount(),NEED)} of ${NEED} seals broken${G.strikes?`, ${G.strikes} mistake${G.strikes>1?'s':''}`:''}.${G.over=='win'?' Everyone made it out.':''}`}</p>${isHost()?'<button id="again" class="big">Back to the lobby</button>':'<p class="hint">Waiting for the host.</p>'}</div>`;
-  const a=$('again');if(a)a.onclick=()=>net.update(code,{'g/started':false,'g/over':null,'pos':null});
+  el.innerHTML=`<div class="box"><h2>${G.over=='practice'?'Practice done':G.over=='win'?'Down the stairs':G.why=='shut'?'The crypt seals itself':G.why=='warden'?'The Warden took everyone':'The candle dies'}</h2><p class="muted">${G.over=='practice'?'That is the whole trick: the lock and its rules are never in earshot, so you bridge the gap with tubes, relays and callouts. The real crypt has four kinds of lock.':`${Math.min(solvedCount(),NEED)} of ${NEED} seals broken${G.strikes?`, ${G.strikes} mistake${G.strikes>1?'s':''}`:''}.${G.over=='win'?(order().some(dead)?` ${living().length} of ${order().length} made it out.`:' Everyone made it out.'):''}`}</p>${isHost()?'<button id="again" class="big">Back to the lobby</button>':'<p class="hint">Waiting for the host.</p>'}</div>`;
+  const a=$('again');if(a)a.onclick=()=>net.update(code,{'g/started':false,'g/over':null,'g/dead':null,'pos':null,'wd':null});
 }
 
 /* =============== render loop =============== */
@@ -746,7 +757,7 @@ addEventListener('resize',()=>{if(!$('play').hidden)resize()});
 const locked=()=>document.pointerLockElement===cv;
 cv.addEventListener('click',()=>{if(G&&G.started&&!G.over&&!locked())cv.requestPointerLock?.()});
 addEventListener('mousemove',e=>{if(!locked())return;view.yaw-=e.movementX*LOOK;view.pitch=clamp(view.pitch-e.movementY*LOOK,-1.2,1.2)});
-let last=performance.now(),sentA=0;
+let last=performance.now(),sentA=0,sentV=0,noiseAt=0;
 function frame(t){
   requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/1000);last=t;
   if(!G||!G.started||!world||$('play').hidden)return;
@@ -757,7 +768,9 @@ function frame(t){
     const f=(keys.has('w')||keys.has('arrowup'))-(keys.has('s')||keys.has('arrowdown')),s=keys.has('d')-keys.has('a');
     if(f||s){const F=fwd(),Rv=rightV(),dx=F.x*f+Rv.x*s,dy=F.y*f+Rv.y*s,l=Math.hypot(dx,dy),sx=dx/l*SPEED*dt,sy=dy/l*SPEED*dt;
       if(free(me.x+sx,me.y))me.x+=sx;if(free(me.x,me.y+sy))me.y+=sy;view.bob+=dt*9}}
-  if(t-lastSent>110&&(Math.abs(me.x-sentX)>.01||Math.abs(me.y-sentY)>.01||Math.abs(view.yaw-sentA)>.05)){lastSent=t;sentX=me.x;sentY=me.y;sentA=view.yaw;net.update(code,{['pos/'+uid]:{x:+me.x.toFixed(2),y:+me.y.toFixed(2),a:+view.yaw.toFixed(2)}})}
+  const nz=noiseLevel();if(nz>=myNoise||t-noiseAt>400){if(nz>=myNoise)noiseAt=t;if(nz!==myNoise){myNoise=nz;sentV=-1}}// hold a loud reading briefly so pauses between words don't hide you
+  if(t-lastSent>110&&(Math.abs(me.x-sentX)>.01||Math.abs(me.y-sentY)>.01||Math.abs(view.yaw-sentA)>.05||sentV!==myNoise)){lastSent=t;sentX=me.x;sentY=me.y;sentA=view.yaw;sentV=myNoise;net.update(code,{['pos/'+uid]:{x:+me.x.toFixed(2),y:+me.y.toFixed(2),a:+view.yaw.toFixed(2),v:myNoise}})}
+  if(isHost())wardenThink(t,dt);
   for(const id in POS){if(id==uid)continue;const p=POS[id],d=other(id);const k=1-Math.pow(.0005,dt);d.x+=(p.x-d.x)*k;d.y+=(p.y-d.y)*k;if(Math.hypot(p.x-d.x,p.y-d.y)>3){d.x=p.x;d.y=p.y}}
   // voice levels
   for(const id in peers){const p=peers[id];if(!p.gain)continue;const h=hearing(id),T=actx.currentTime;
@@ -781,15 +794,17 @@ function hud(){
   else $('candle').textContent=`Candle ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
   $('candle').classList.toggle('low',!pr&&s<=60&&now()>=G.startAt);
   const open=!pr&&solvedCount()>=NEED;
-  $('seals').textContent=pr?'One lock to open':open?`Stairs open: ${order().filter(escaped).length} of ${order().length} there`:`Seals ${solvedCount()} of ${NEED}`;$('charges').textContent=`Callouts ${G.charges||0}`;
+  $('seals').textContent=pr?'One lock to open':open?`Stairs open: ${living().filter(escaped).length} of ${living().length} there`:`Seals ${solvedCount()} of ${NEED}`;$('charges').textContent=`Callouts ${G.charges||0}`;
   if(!G.over&&isHost()&&now()>=G.startAt){
     if(!pr&&ms<=0)net.update(code,{'g/over':'lose','g/endAt':now()});
-    else if(open&&order().every(escaped))net.update(code,{'g/over':'win','g/endAt':now()});
+    else if(open&&living().length&&living().every(escaped))net.update(code,{'g/over':'win','g/endAt':now()});
   }
+  const np=$('noisepill');np.hidden=pr||G.over;np.classList.toggle('low',myNoise==2);np.classList.toggle('ghost',dead(uid));
+  np.textContent=dead(uid)?'Ghost':['Quiet','Whispering','Loud'][myNoise];
   watchLocks();tip();
   renderNear();renderOver();
   $('ears').innerHTML=order().filter(id=>id!=uid).map(id=>{const p=names()[id],h=hearing(id),pe=peers[id];
-    const lab=!POS[id]?'not here yet':h.tube?'through the speaking tube':h.g<=0?'out of earshot':h.muf?'muffled, through stone':h.g>.75?'clear':h.edge>.45?'breaking up':'faint';
+    const lab=!POS[id]?'not here yet':dead(id)?'taken by the Warden':h.tube?'through the speaking tube':h.g<=0?'out of earshot':h.muf?'muffled, through stone':h.g>.75?'clear':h.edge>.45?'breaking up':'faint';
     const v=!p.mic?' · no mic':pe&&pe.state=='connected'?'':' · voice connecting';
     return `<div class="ear" style="--hc:${p.c}"><span class="dot" style="--hc:${p.c}"></span><span>${esc(p.n)}</span><small>${lab}${v}</small><div class="bar"><i style="width:${Math.round(h.g*100)}%"></i></div></div>`}).join('')||'<p class="hint">Nobody else is here.</p>';
 }
@@ -827,16 +842,97 @@ function torches(){ // a torch on the north wall of each chamber, either side of
 function tip(){
   const el=$('tip'),pr=world.practice,n=nearest();let t='';
   if(G.over)t='';
+  else if(dead(uid))t='The Warden took you. Nobody can hear you now, but you can still drift around, watch and listen.';
   else if(pr){const solo=order().length<2;
     if(!n)t=solo?'Walk to the bell rack in the west room, then to the lectern in the east room. With friends, one of you stays at each.':'Split up: one of you to the bell rack in the west room, one to the lectern in the east room. They are out of earshot of each other.';
     else if(n.t=='lock')t='Describe these bells out loud. The brass speaking tube right here carries your voice to the tube by the lectern.';
     else if(n.t=='lect')t='Stand by the brass tube in this room and read the rules to whoever is at the rack.';
     else if(n.t=='tube')t='You are at a speaking tube. Anyone at the other end hears you clearly, however far away they are.';}
   else if(solvedCount()>=NEED)t='The stairs in the central hall are open. Everyone has to stand on them to escape.';
-  if(!G.over&&now()>=G.startAt){if(n&&locked()&&(n.t=='lock'||n.t=='lect'))t='Press E to free your mouse and use the panel on the right.'+(t?' '+t:'');else if(!locked()&&!n)t='Click the view to look around with the mouse.'+(t?' '+t:'')}
+  if(!G.over&&now()>=G.startAt&&!dead(uid)){if(n&&locked()&&(n.t=='lock'||n.t=='lect'))t='Press E to free your mouse and use the panel on the right.'+(t?' '+t:'');else if(!locked()&&!n)t='Click the view to look around with the mouse.'+(t?' '+t:'')}
   el.hidden=!t;el.textContent=t;
 }
 function label(s,x,y,col,size=13){cx.font=`600 ${size*dpr}px Rubik,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.lineWidth=4*dpr;cx.strokeStyle='#000c';cx.strokeText(s,x,y);cx.fillStyle=col;cx.fillText(s,x,y)}
+/* =============== the Warden: hunts noise, one life each =============== */
+// The host runs the Warden and writes it to wd/ about 8 times a second; everyone else draws it smoothly.
+// Each player reports how loud they are (pos/<uid>/v: 0 quiet, 1 whisper, 2 talking) so the host can let the Warden hear them.
+const W_GRACE=location.search.includes('fast')?3e3:60e3,W_WANDER=1.5,W_SEEK=2.5,W_HUNT=3.7,W_SEE=6.5,W_CATCH=.7,W_EAT=4e3,EAR=[0,3.5,9];
+let WD=null;const wdDisp={x:0,y:0,f:0,on:false};
+const dead=id=>!!G?.dead?.[id];
+const living=()=>order().filter(id=>!dead(id));
+let myNoise=0;
+function noiseLevel(){if(dead(uid)||muted||!micAn)return 0;const l=level(micAn);return l>.09?2:l>.035?1:0}
+const W_host={x:0,y:0,f:0,st:'idle',tgt:null,path:[],repath:0,lastSent:0,heard:null,seen:null,lostAt:0,eatUntil:0,spawned:false};
+function wardenSpawn(){// centre of the chamber farthest from the stairs
+  let best=null,bd=-1;for(let j=0;j<N;j++)for(let i=0;i<N;i++){const c={x:P*i+4.5,y:P*j+4.5},d=Math.hypot(c.x-world.stairs.x,c.y-world.stairs.y);if(d>bd&&!wall(Math.floor(c.x),Math.floor(c.y))){bd=d;best=c}}
+  return best;
+}
+function bfsNext(fx,fy,tx,ty){// path of tile centres from (fx,fy) to (tx,ty), 4-way, through floor
+  const s=fy*W+fx,goal=ty*W+tx;if(s===goal)return[];const prev=new Int32Array(W*H).fill(-1);prev[s]=s;const q=[s];
+  for(let qi=0;qi<q.length;qi++){const c=q[qi];if(c===goal)break;const cx_=c%W,cy=c/W|0;
+    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=cx_+dx,ny=cy+dy;if(wall(nx,ny))continue;const n=ny*W+nx;if(prev[n]<0){prev[n]=c;q.push(n)}}}
+  if(prev[goal]<0)return[];const out=[];for(let c=goal;c!==s;c=prev[c])out.push({x:c%W+.5,y:(c/W|0)+.5});return out.reverse();
+}
+function randomFloor(){for(let t=0;t<200;t++){const x=1+Math.random()*(W-2)|0,y=1+Math.random()*(H-2)|0;if(!wall(x,y))return{x:x+.5,y:y+.5}}return{x:world.stairs.x+.5,y:world.stairs.y+.5}}
+function wardenThink(t,dt){
+  const w=W_host,tn=now();
+  if(world.practice||G.over||tn<G.startAt+W_GRACE)return;
+  if(!w.spawned){const s=wardenSpawn();w.x=s.x;w.y=s.y;w.spawned=true;w.st='wander';w.tgt=null}
+  if(tn<w.eatUntil){w.st='eat'}
+  else{
+    // what can it see? the nearest living player in its line of sight
+    let see=null,sd=W_SEE;
+    living().forEach(id=>{const p=id==uid?me:POS[id];if(!p)return;const d=Math.hypot(p.x-w.x,p.y-w.y);if(d<sd&&los(w,p)){sd=d;see={id,x:p.x,y:p.y}}});
+    // what can it hear? the loudest voice within earshot (walls halve the range)
+    let hear=null,hv=0;
+    living().forEach(id=>{const p=id==uid?me:POS[id];if(!p)return;const n=id==uid?myNoise:(p.v||0);if(!n)return;const r=EAR[n]*(los(w,p)?1:.5),d=Math.hypot(p.x-w.x,p.y-w.y);if(d<r&&n/(d+1)>hv){hv=n/(d+1);hear={x:p.x,y:p.y}}});
+    if(see){w.st='hunt';w.seen=see;w.lostAt=tn;w.tgt={x:see.x,y:see.y}}
+    else if(w.st=='hunt'&&tn-w.lostAt<3500){/* keep going to the last place it saw them */}
+    else if(hear){w.st='seek';w.tgt=hear;w.repath=0}
+    else if(w.st!='wander'&&(!w.path.length)){w.st='wander';w.tgt=null}
+    if(w.st=='wander'&&(!w.tgt||!w.path.length))w.tgt=randomFloor(),w.repath=0;
+    if(t>w.repath){w.repath=t+(w.st=='hunt'?250:700);w.path=bfsNext(Math.floor(w.x),Math.floor(w.y),Math.floor(w.tgt.x),Math.floor(w.tgt.y))}
+    // walk the path; on a hunt the last step goes straight at the player
+    const sp=(w.st=='hunt'?W_HUNT:w.st=='seek'?W_SEEK:W_WANDER)*dt;let n=w.path[0];
+    if(w.st=='hunt'&&w.seen&&see&&w.path.length<=2)n={x:see.x,y:see.y};
+    if(n){const dx=n.x-w.x,dy=n.y-w.y,d=Math.hypot(dx,dy);if(d<=sp){w.x=n.x;w.y=n.y;if(w.path[0]===n)w.path.shift()}else{w.x+=dx/d*sp;w.y+=dy/d*sp}if(d>.01)w.f=Math.atan2(-dx,-dy)}
+    // catch
+    if(see){const p=see.id==uid?me:POS[see.id];if(p&&Math.hypot(p.x-w.x,p.y-w.y)<W_CATCH){
+      const upd={['g/dead/'+see.id]:tn};w.eatUntil=tn+W_EAT;w.path=[];w.st='eat';
+      if(living().length<=1){upd['g/over']='lose';upd['g/endAt']=tn;upd['g/why']='warden'}
+      net.update(code,upd)}}
+  }
+  if(t-w.lastSent>120){w.lastSent=t;net.update(code,{wd:{x:+w.x.toFixed(2),y:+w.y.toFixed(2),f:+w.f.toFixed(2),st:w.st}})}
+}
+function wardenReset(){Object.assign(W_host,{st:'idle',tgt:null,path:[],spawned:false,eatUntil:0,seen:null});wdDisp.on=false}
+// what you hear and feel when it is near
+let nextBeat=0,nextScrape=0,scared=false;
+function wardenFeel(t){
+  if(!WD||world.practice){return 0}
+  if(!wdDisp.on){wdDisp.x=WD.x;wdDisp.y=WD.y;wdDisp.f=WD.f;wdDisp.on=true}
+  const k=.15;wdDisp.x+=(WD.x-wdDisp.x)*k;wdDisp.y+=(WD.y-wdDisp.y)*k;let df=WD.f-wdDisp.f;df=Math.atan2(Math.sin(df),Math.cos(df));wdDisp.f+=df*.15;
+  if(dead(uid)||G.over)return 0;
+  const d=Math.hypot(wdDisp.x-me.x,wdDisp.y-me.y),prox=clamp(1-(d-2)/9,0,1);
+  if(prox>0&&t>nextBeat){nextBeat=t+1100-prox*650;tone(58,.18,'sine',.25*prox);setTimeout(()=>tone(52,.2,'sine',.18*prox),170)}
+  if(d<14&&t>nextScrape){nextScrape=t+1800+Math.random()*2200;scrape(wdDisp.x,wdDisp.y,clamp(1-d/14,0,1))}
+  return prox;
+}
+function scrape(x,y,vol){
+  if(!actx||vol<=0)return;const T=actx.currentTime,src=actx.createBufferSource();src.buffer=crackle();
+  const bp=actx.createBiquadFilter();bp.type='bandpass';bp.frequency.setValueAtTime(700,T);bp.frequency.linearRampToValueAtTime(380,T+.9);bp.Q.value=3;
+  const g=actx.createGain();g.gain.setValueAtTime(0,T);g.gain.linearRampToValueAtTime(.9*vol,T+.15);g.gain.linearRampToValueAtTime(0,T+.95);
+  const pn=actx.createPanner();pn.panningModel='HRTF';pn.rolloffFactor=0;const F=fwd(),Rv=rightV(),rx=x-me.x,ry=y-me.y,dd=Math.max(.01,Math.hypot(rx,ry));
+  pn.setPosition((rx*Rv.x+ry*Rv.y)/dd,0,-(rx*F.x+ry*F.y)/dd);src.connect(bp).connect(g).connect(pn).connect(actx.destination);src.start(T,Math.random()*.5,1)}
+function paintScare(){// a low-res face, so it reads as part of the pixel world
+  const c=$('scarecv'),a=c.getContext('2d'),e=(x,y,rx,ry,col)=>{a.fillStyle=col;a.beginPath();a.ellipse(x,y,rx,ry,0,0,7);a.fill()};
+  a.fillStyle='#000';a.fillRect(0,0,48,60);e(24,30,15,26,'#b8b09a');e(24,35,13,21,'#8f8774');e(17,26,4.5,6.5,'#000');e(31,26,4.5,6.5,'#000');
+  a.fillStyle='#e8dcc0';a.fillRect(17,27,1,1);a.fillRect(31,27,1,1);e(24,47,5,8,'#000');a.fillStyle='#b8b09a';for(let i=0;i<5;i++)a.fillRect(20+i*2,41,1,4+(i%2)*3);
+  const d=a.getImageData(0,0,48,60);for(let i=0;i<d.data.length;i+=4){const n=(Math.random()-.5)*40;d.data[i]+=n;d.data[i+1]+=n;d.data[i+2]+=n}a.putImageData(d,0,0)}
+function caughtScare(){
+  if(scared)return;scared=true;if(document.pointerLockElement)document.exitPointerLock();
+  const el=$('scare');paintScare();el.hidden=false;el.classList.remove('go');void el.offsetWidth;el.classList.add('go');
+  tone(90,1.6,'sawtooth',.35,.4);tone(1400,.5,'square',.12,.3);setTimeout(()=>tone(45,2.2,'sine',.4,.7),120);setTimeout(()=>{el.hidden=true},1700);
+}
 /* =============== 3D view: low-poly crypt, drawn small and blown up with a dither filter =============== */
 const THREE_URL='https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
 let THREE=null;import(THREE_URL).then(m=>{THREE=m}).catch(e=>{console.error(e);toast('The 3D view could not load. Check your connection and refresh.')});
@@ -858,7 +954,7 @@ function paintCeil(a,s){const R=rng(3);a.fillStyle='#0d0e0d';a.fillRect(0,0,s,s)
 function paintGlow(a,s){const g=a.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.35,'rgba(255,255,255,.45)');g.addColorStop(1,'rgba(255,255,255,0)');a.fillStyle=g;a.fillRect(0,0,s,s)}
 
 const POST_VS=`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
-const POST_FS=`uniform sampler2D tColor;uniform sampler2D tDepth;uniform vec2 res;uniform float time;uniform float cn;uniform float cf;varying vec2 vUv;
+const POST_FS=`uniform sampler2D tColor;uniform sampler2D tDepth;uniform vec2 res;uniform float time;uniform float cn;uniform float cf;uniform float ghost;uniform float fear;varying vec2 vUv;
 float lin(float d){float z=d*2.-1.;return 2.*cn*cf/(cf+cn-z*(cf-cn));}
 float b2(vec2 a){a=floor(a);return fract(dot(a,vec2(.5,a.y*.75)));}
 float bayer(vec2 a){return b2(.5*a)*.25+b2(a);}
@@ -869,7 +965,7 @@ void main(){
   c*=1.-smoothstep(.08,.3,e)*.75;
   float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,.8);c*=vec3(1.,.97,.9);c+=vec3(0.,.012,.012);
   float n=fract(sin(dot(gl_FragCoord.xy+fract(time)*97.,vec2(12.9898,78.233)))*43758.5453);c+=(n-.5)*.03;c=max(c-.012,0.);
-  vec2 q=vUv-.5;c*=1.-dot(q,q)*1.1;
+  vec2 q=vUv-.5;c*=1.-dot(q,q)*(1.1+fear*2.2);float g2=dot(c,vec3(.3,.6,.1));c=mix(c,vec3(g2)*vec3(.55,.8,1.15)+vec3(0.,.01,.03),ghost);
   float L=9.;c=floor(c*L+bayer(gl_FragCoord.xy))/L;
   gl_FragColor=vec4(clamp(c,0.,1.),1.);
 }`;
@@ -894,7 +990,7 @@ function init3D(){
   const pLights=[...Array(5)].map(()=>{const l=new T.PointLight(0xffa850,0,6,1.4);scene.add(l);return l});
   const tLights=[...Array(4)].map(()=>{const l=new T.PointLight(0xff8a3a,0,6.5,1.3);scene.add(l);return l});
   const rt=new T.WebGLRenderTarget(4,4,{minFilter:T.NearestFilter,magFilter:T.NearestFilter});rt.depthTexture=new T.DepthTexture(4,4);
-  const post=new T.ShaderMaterial({vertexShader:POST_VS,fragmentShader:POST_FS,uniforms:{tColor:{value:rt.texture},tDepth:{value:rt.depthTexture},res:{value:new T.Vector2(4,4)},time:{value:0},cn:{value:camera.near},cf:{value:camera.far}},depthTest:false,depthWrite:false});
+  const post=new T.ShaderMaterial({vertexShader:POST_VS,fragmentShader:POST_FS,uniforms:{tColor:{value:rt.texture},tDepth:{value:rt.depthTexture},res:{value:new T.Vector2(4,4)},time:{value:0},cn:{value:camera.near},cf:{value:camera.far},ghost:{value:0},fear:{value:0}},depthTest:false,depthWrite:false});
   const postScene=new T.Scene(),postCam=new T.OrthographicCamera(-1,1,1,-1,0,1);postScene.add(new T.Mesh(new T.PlaneGeometry(2,2),post));
   const glow=tex(32,paintGlow);
   R3={T,gl,renderer,scene,camera,myLight,held,core,pLights,tLights,rt,post,postScene,postCam,glow,
@@ -924,7 +1020,7 @@ const faceRoom=(g,x,y,room)=>{const c=roomCenter(room);g.rotation.y=Math.atan2(c
 function build3D(){
   const T=THREE;if(R3.root){R3.scene.remove(R3.root);R3.root.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
   const root=new T.Group();R3.root=root;R3.scene.add(root);R3.world=world;R3.lockObjs={};R3.flames=[];R3.callObjs={};
-  Object.values(R3.av).forEach(a=>R3.scene.remove(a.g));R3.av={};
+  Object.values(R3.av).forEach(a=>R3.scene.remove(a.g));R3.av={};if(R3.wd){R3.scene.remove(R3.wd.g);R3.wd=null}
   const S=world.stairs,isS=(x,y)=>x==S.x&&y==S.y;
   // floor tiles, wall blocks touching the floor, one ceiling sheet
   const floors=[],walls=[];
@@ -998,6 +1094,22 @@ function avatar(id){
   const halo=glowSprite(0xffa850,1,lan);const ns=nameSprite(p.n,p.c);ns.position.y=1.28;g.add(ns);
   R3.scene.add(g);a=R3.av[id]={g,c:p.c,n:p.n,lan,halo,ns,a:0,ph:0,lx:null,ly:null};return a;
 }
+function wardenModel(){
+  const T=THREE,g=new T.Group(),skin=new T.MeshLambertMaterial({color:0x9a9384,emissive:0x0c0b0a}),rag=new T.MeshLambertMaterial({color:0x2e2a25,emissive:0x060505});
+  box(.07,.85,.07,skin,-.08,.42,0,g);box(.07,.85,.07,skin,.08,.42,0,g);// legs
+  const torso=box(.26,.62,.13,rag,0,1.12,0,g);torso.rotation.x=.12;
+  const arms=[-1,1].map(sd=>{const a=new T.Group();a.position.set(sd*.17,1.4,0);g.add(a);box(.05,.95,.05,skin,0,-.47,0,a);box(.07,.12,.03,skin,0,-.98,-.02,a);a.rotation.z=sd*.06;return a});
+  const head=new T.Mesh(new T.SphereGeometry(.11,6,5),new T.MeshLambertMaterial({color:0xc9c2ad,emissive:0x100f0d}));head.scale.set(.85,1.35,.9);head.position.set(0,1.6,-.04);g.add(head);
+  [-1,1].forEach(sd=>{box(.035,.05,.01,basic(0x000000),sd*.04,1.62,-.13,g);box(.012,.012,.01,basic(0xd8cdb0),sd*.04,1.62,-.136,g)});
+  R3.scene.add(g);return{g,arms,head};
+}
+function drawWarden(t){
+  const on=!!WD&&!world.practice&&wdDisp.on;if(!R3.wd){if(!on)return;R3.wd=wardenModel()}
+  const m=R3.wd;m.g.visible=on;if(!on)return;
+  const st=WD.st,s=t/1000;m.g.position.set(wdDisp.x,0,wdDisp.y);m.g.rotation.y=wdDisp.f;
+  m.g.rotation.z=Math.sin(s*1.7)*.03;m.arms.forEach((a,i)=>a.rotation.x=st=='hunt'?-.9+Math.sin(s*9+i*3)*.25:Math.sin(s*1.3+i*2)*.12);
+  m.head.rotation.z=st=='eat'?.5:Math.sin(s*.7)*.15;
+}
 function callBeam(k,c){
   const col=names()[c.u]?.c||'#fff',m=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,WALL_H,8,1,true),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
   m.position.set(c.x,WALL_H/2,c.y);R3.root.add(m);const s=glowSprite(col,1.2,R3.root,c.x,.1,c.y);return{m,s}
@@ -1009,16 +1121,20 @@ function draw3D(t){
   const S=world.stairs,onS=!world.practice&&solvedCount()>=NEED?Math.max(0,1-Math.hypot(me.x-S.x-.5,me.y-S.y-.5)/.7):0;
   cam.position.set(me.x,EYE+Math.sin(view.bob)*.025-onS*.5,me.y);cam.rotation.set(view.pitch,view.yaw,0);
   R3.held.position.set(.3+Math.sin(view.bob/2)*.01,-.3+Math.abs(Math.cos(view.bob/2))*.008,-.6);
-  const fl=1+.06*Math.sin(t/130)+.04*Math.sin(t/71);R3.myLight.intensity=2.6*fl*(G.over?.6:1);
+  const prox=wardenFeel(t),gh=dead(uid);
+  const fl=(1+.06*Math.sin(t/130)+.04*Math.sin(t/71))*(prox>0&&Math.random()<prox*.25?.25+Math.random()*.5:1);R3.myLight.intensity=gh?.9:2.6*fl*(G.over?.6:1);
+  R3.myLight.color.setHex(gh?0x6f8fff:0xffb060);R3.held.visible=!gh;
+  R3.post.uniforms.ghost.value+=((gh?1:0)-R3.post.uniforms.ghost.value)*.05;R3.post.uniforms.fear.value+=(prox-R3.post.uniforms.fear.value)*.1;
+  drawWarden(t);
   // others
   let li=0;const seen=new Set();
-  order().forEach(id=>{if(id==uid)return;const o=other(id),a=avatar(id);if(!a)return;seen.add(id);if(!o){a.g.visible=false;return}a.g.visible=true;
+  order().forEach(id=>{if(id==uid)return;const o=other(id),a=avatar(id);if(!a)return;seen.add(id);if(!o||(dead(id)&&!gh)){a.g.visible=false;return}a.g.visible=true;
     const moved=a.lx==null?0:Math.hypot(o.x-a.lx,o.y-a.ly);a.lx=o.x;a.ly=o.y;if(moved>.002)a.ph+=moved*9;
     const tgt=POS[id]?.a;if(tgt!=null){let d=tgt-a.a;d=Math.atan2(Math.sin(d),Math.cos(d));a.a+=d*.2}
     const sink=!world.practice&&solvedCount()>=NEED?Math.max(0,1-Math.hypot(o.x-S.x-.5,o.y-S.y-.5)/.7)*.5:0;
     a.g.position.set(o.x,Math.abs(Math.sin(a.ph))*.03-sink,o.y);a.g.rotation.y=a.a;
     const talk=level(peers[id]?.an)>.03,k=(talk?1.35:1)*(1+.05*Math.sin(t/90+li));a.halo.scale.setScalar(k);
-    const L=R3.pLights[li++];if(L){a.lan.getWorldPosition(L.position);L.intensity=1.6*k}});
+    a.lan.visible=!dead(id);const L=R3.pLights[li++];if(L){a.lan.getWorldPosition(L.position);L.intensity=dead(id)?0:1.6*k}});
   for(;li<R3.pLights.length;li++)R3.pLights[li].intensity=0;
   for(const id in R3.av)if(!seen.has(id)){R3.scene.remove(R3.av[id].g);delete R3.av[id]}
   // torch lights follow the four nearest torches
@@ -1041,7 +1157,7 @@ requestAnimationFrame(frame);
 setInterval(()=>{if(G&&G.started&&world&&!$('play').hidden)hud()},250);
 
 /* =============== debug hooks for automated tests =============== */
-window.__gen=gen;window.__reroll=reroll;window.__uc={LS,get me(){return me},get world(){return world},get G(){return G},peers,hearing,attach,setPos(x,y,a){me.x=x;me.y=y;if(a!=null)view.yaw=a},view};
+window.__gen=gen;window.__reroll=reroll;window.__uc={LS,get me(){return me},get world(){return world},get G(){return G},peers,hearing,attach,W_host,get WD(){return WD},setPos(x,y,a){me.x=x;me.y=y;if(a!=null)view.yaw=a},view};
 
 show('home');
 }
