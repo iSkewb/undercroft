@@ -236,7 +236,7 @@ details.plain{font-size:12px;color:#5a4a2c}details.plain summary{cursor:pointer}
         <li>Everyone walks the dark crypt with a lantern. You hear players clearly within 3 tiles, fading out by 8. Walls muffle.</li>
         <li><b>Locks</b> sit in some chambers: bell racks, skull walls, drowned paths, sigil dials, lever walls and stone choirs. The <b>rules</b> for each lock are on a <b>lectern</b> in another chamber, always out of earshot.</li>
         <li>The person at the lock describes it. The person at the lectern reads the rules. One lock's lectern is two chambers away, so its rules pass down a line of people, and voices break up at the edge of earshot. Get your voices in range: relay through people in between, meet in a doorway, or use the brass <b>speaking tubes</b> that link far chambers.</li>
-        <li><b>The Warden</b> wakes after a minute. It wanders, walks toward voices and hunts anyone it sees. Whisper and it can only hear you up close. If it catches you, you're out for the rest of the run: you can still watch and listen, but nobody can hear you.</li>
+        <li><b>The Warden</b> wakes after a minute. It wanders, walks toward voices and hunts anyone it sees. Whisper and it can only hear you up close. It shrieks before it charges: hold <b>Space</b> to run, circle a tomb or break its sight, and after a while it tires. If it catches you, you're out for the rest of the run: you can still watch and listen, but nobody can hear you.</li>
         <li><b>Callouts</b> (keys 1 to 6) reach everyone and mark the map, but the party only has a few. Each sealed lock earns 2 more.</li>
         <li>Open 4 of the 5 locks, then everyone gets to the stairs in the central hall before the candle burns out. A mistake burns 45 seconds and re-rolls the lock; three mistakes seal it shut for good. A lock also re-rolls when everyone walks away from it or from its lectern, so someone has to stay at each. The candle lasts 17 minutes for 2 or 3 players, 15 for 4 and 13 for 5 or 6.</li>
       </ol>
@@ -257,7 +257,7 @@ details.plain{font-size:12px;color:#5a4a2c}details.plain summary{cursor:pointer}
     <section class="box">
       <h3>Controls</h3>
       <ul class="rules">
-        <li>Click the view to look around with the mouse. WASD moves, the arrow keys move and turn.</li>
+        <li>Click the view to look around with the mouse. WASD moves, the arrow keys move and turn. Hold Space to run (short, and it can be heard).</li>
         <li>At a lock, look at a bell, skull, lever or stone and <b>click to use it</b>. Hold the right mouse button (or Shift) to lean in.</li>
         <li>Stand at a lectern to read its page on the right. The mouse wheel scrolls it. E or Esc frees your mouse.</li>
         <li>New here? The host can open the practice room: one lock, one lectern, one tube, no timer.</li>
@@ -276,7 +276,7 @@ details.plain{font-size:12px;color:#5a4a2c}details.plain summary{cursor:pointer}
     <div id="toasts"></div>
     <div id="tip" hidden></div>
     <canvas id="mm"></canvas>
-    <div class="keys">Click to look and use · WASD move · right mouse or Shift lean in · E free mouse · 1–6 callouts · M mute</div>
+    <div class="keys">Click to look and use · WASD move · Space run · right mouse or Shift lean in · E free mouse · 1–6 callouts · M mute</div>
     <div id="over" class="big-over" hidden></div>
     <div id="scare" hidden><canvas id="scarecv" width="48" height="60"></canvas></div>
   </div>
@@ -440,13 +440,16 @@ function gen(seed,practice){
     addLock(0,'bells',[0,0],at([0,0],[2,2]),[2,0],at([2,0],[6,6]),'Rack of Saint '+names[0]);
     const a=at([0,0],[1,4]),b=at([2,0],[7,5]);
     tubes.push({id:0,m:[{x:a[0],y:a[1],room:[0,0]},{x:b[0],y:b[1],room:[2,0]}],gate:null});
-    return{g,locks,lecterns,banners,tubes,stairs:{x:P+4,y:4},practice:true};
+    return{g,locks,lecterns,banners,tubes,tombs:[],stairs:{x:P+4,y:4},practice:true};
   }
   for(let j=0;j<N;j++)for(let i=0;i<N;i++)carve(i,j);
   const edges=[];for(let j=0;j<N;j++)for(let i=0;i<N;i++){if(i<N-1)edges.push([i,j,1,0]);if(j<N-1)edges.push([i,j,0,1])}
-  sh(edges);const par=[...Array(N*N).keys()],f=a=>par[a]==a?a:par[a]=f(par[a]),keep=[],extra=[];
-  edges.forEach(e=>{const a=f(e[1]*N+e[0]),b=f((e[1]+e[3])*N+e[0]+e[2]);if(a!=b){par[a]=b;keep.push(e)}else extra.push(e)});
-  keep.push(...extra.slice(0,2));keep.forEach(link);
+  // the outer chambers form a ring and the central hall joins it 2 or 3 times, so every chamber has at least two ways out
+  const hub=([i,j,dx,dy])=>(i==1&&j==1)||(i+dx==1&&j+dy==1);
+  const keep=[...edges.filter(e=>!hub(e)),...sh(edges.filter(hub)).slice(0,2+ri(2))];keep.forEach(link);
+  // low tombs: you can see and hear over them but nobody can walk through them, so there is always something to run round
+  const tombs=[{x:P+4,y:P+2,w:1,h:1},{x:P+4,y:P+6,w:1,h:1}];
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++)if(i!=1||j!=1)tombs.push(R()<.5?{x:P*i+3,y:P*j+4,w:3,h:1}:{x:P*i+4,y:P*j+3,w:1,h:3});
   // pillars break up sight lines and sound inside some chambers
   for(let j=0;j<N;j++)for(let i=0;i<N;i++)if((i!=1||j!=1)&&R()<.5){const[a,b]=pk([[2,6],[6,2]]);g[P*j+b][P*i+a]='#'}
   const all=[];for(let j=0;j<N;j++)for(let i=0;i<N;i++)all.push([i,j]);
@@ -501,7 +504,7 @@ function gen(seed,practice){
     let gate=null;if(k==2){const l=locks.find(l=>pair.some(r=>r+''==l.room+''));gate=l?l.id:0}
     tubes.push({id:k,m,gate});
   }
-  return{g,locks,lecterns,banners,tubes,stairs:{x:P+4,y:P+4}};
+  return{g,locks,lecterns,banners,tubes,tombs,stairs:{x:P+4,y:P+4}};
 }
 
 /* =============== state =============== */
@@ -633,7 +636,7 @@ function onG(){
   if(!G.started){world=null;seedFor=null;renderLobby();prevG=G;return}
   if(seedFor!==G.seed){
     world=gen(G.seed,G.mode=='practice');seedFor=G.seed;explored=new Uint8Array(W*H);seenCalls=new Set(Object.keys(G.calls||{}));
-    const i=order().indexOf(uid),sp=[[-.8,-.8],[.8,-.8],[-.8,.8],[.8,.8],[0,-1.2],[0,1.2]][Math.max(0,i)%6];
+    const i=order().indexOf(uid),sp=[[-.8,-.8],[.8,-.8],[-.8,.8],[.8,.8],[0,-1.1],[0,1.1]][Math.max(0,i)%6];
     me.x=world.stairs.x+.5+sp[0];me.y=world.stairs.y+.5+sp[1];sentX=-1;view.yaw=Math.atan2(sp[0],sp[1]);view.pitch=0;
     show('play');resize();nearKey='';wardenReset();scared=false;
   }
@@ -682,8 +685,12 @@ setInterval(()=>{if(!micAn||$('home').hidden)return;$('micmeter').style.width=Ma
 const wall=(x,y)=>x<0||y<0||x>=W||y>=H||world.g[y][x]=='#';
 function los(a,b,tx,ty){const d=Math.hypot(b.x-a.x,b.y-a.y),n=Math.max(1,Math.ceil(d*5));for(let i=1;i<n;i++){const x=a.x+(b.x-a.x)*i/n,y=a.y+(b.y-a.y)*i/n,xi=Math.floor(x),yi=Math.floor(y);if(xi===tx&&yi===ty)continue;if(wall(xi,yi))return false}return true}
 // locks, lecterns and tube mouths are solid in 3D, so you can't walk into them
-const solids=()=>world.solids||(world.solids=[...world.locks.map(l=>({...l,r:.55})),...world.lecterns,...world.tubes.flatMap(t=>t.m)].map(o=>({x:o.x+.5,y:o.y+.5,r:o.r||.32})));
-const free=(x,y)=>solids().every(o=>Math.hypot(o.x-x,o.y-y)>o.r+RAD)&&!wall(Math.floor(x-RAD),Math.floor(y-RAD))&&!wall(Math.floor(x+RAD),Math.floor(y-RAD))&&!wall(Math.floor(x-RAD),Math.floor(y+RAD))&&!wall(Math.floor(x+RAD),Math.floor(y+RAD));
+const solids=()=>world.solids||(world.solids=[...world.locks.map(l=>({...l,r:.55})),...world.lecterns,...world.tubes.flatMap(t=>t.m).map(m=>({...tubeAt(m),r:.2}))].map(o=>({x:o.x+.5,y:o.y+.5,r:o.r||.32})));
+// a tube mouth is tucked into its corner, so there is room to slip between it and a lock
+const tubeAt=m=>{const c=roomCenter(m.room),k=m.x%P==1||m.x%P==7?.22:0,q=m.y%P==1||m.y%P==7?.22:0;return{x:m.x+Math.sign(m.x+.5-c.x)*k,y:m.y+Math.sign(m.y+.5-c.y)*q}};
+const tombTiles=()=>world.tombSet||(world.tombSet=new Set(world.tombs.flatMap(t=>[...Array(t.w*t.h).keys()].map(k=>(t.y+(k/t.w|0))*W+t.x+k%t.w))));
+const block=(x,y)=>wall(x,y)||tombTiles().has(y*W+x);
+const free=(x,y)=>solids().every(o=>Math.hypot(o.x-x,o.y-y)>o.r+RAD)&&!block(Math.floor(x-RAD),Math.floor(y-RAD))&&!block(Math.floor(x+RAD),Math.floor(y-RAD))&&!block(Math.floor(x-RAD),Math.floor(y+RAD))&&!block(Math.floor(x+RAD),Math.floor(y+RAD));
 function other(id){const p=POS[id];if(!p)return null;const d=disp[id]||(disp[id]={x:p.x,y:p.y});return d}
 const TUBE_R=1.15;// stand right at the mouth
 function tubeLink(a,b){
@@ -883,6 +890,14 @@ function aimAt(){
   const h=ray.intersectObjects(o.parts.map(p=>p.hit),false)[0];if(h)AIM=o.parts.find(p=>p.hit===h.object);
 }
 addEventListener('mousemove',e=>{if(!locked())return;view.yaw-=e.movementX*LOOK;view.pitch=clamp(view.pitch-e.movementY*LOOK,-1.2,1.2)});
+// Space runs: a short burst, faster than the Warden, but your footsteps carry like a whisper
+const RUN=5.6,RUN_S=3,REST_S=9;let stam=1,running=false,spent=false,ranAt=0;
+function runStep(t,dt,moving){
+  if(!keys.has(' '))spent=false;
+  running=moving&&keys.has(' ')&&!spent&&stam>0&&!dead(uid);
+  if(running){stam=Math.max(0,stam-dt/RUN_S);ranAt=t;if(!stam)spent=true}else if(t-ranAt>700)stam=Math.min(1,stam+dt/REST_S);
+  return running?RUN:SPEED;
+}
 let last=performance.now(),sentA=0,sentV=0,noiseAt=0,walked=0;
 function frame(t){
   requestAnimationFrame(frame);const dt=Math.min(.05,(t-last)/1000);last=t;
@@ -892,9 +907,11 @@ function frame(t){
   if(started&&!G.over){
     const turn=keys.has('arrowright')-keys.has('arrowleft');view.yaw-=turn*TURN*dt;
     const f=(keys.has('w')||keys.has('arrowup'))-(keys.has('s')||keys.has('arrowdown')),s=keys.has('d')-keys.has('a');
-    if(f||s){const F=fwd(),Rv=rightV(),dx=F.x*f+Rv.x*s,dy=F.y*f+Rv.y*s,l=Math.hypot(dx,dy),sx=dx/l*SPEED*dt,sy=dy/l*SPEED*dt;
-      const ox=me.x,oy=me.y;if(free(me.x+sx,me.y))me.x+=sx;if(free(me.x,me.y+sy))me.y+=sy;view.bob+=dt*9;walked=Math.hypot(me.x-ox,me.y-oy)}}
-  const nz=noiseLevel();if(nz>=myNoise||t-noiseAt>400){if(nz>=myNoise)noiseAt=t;if(nz!==myNoise){myNoise=nz;sentV=-1}}// hold a loud reading briefly so pauses between words don't hide you
+    const spd=runStep(t,dt,!!(f||s));
+    if(f||s){const F=fwd(),Rv=rightV(),dx=F.x*f+Rv.x*s,dy=F.y*f+Rv.y*s,l=Math.hypot(dx,dy),sx=dx/l*spd*dt,sy=dy/l*spd*dt;
+      const ox=me.x,oy=me.y;if(free(me.x+sx,me.y))me.x+=sx;if(free(me.x,me.y+sy))me.y+=sy;view.bob+=dt*(running?13:9);walked=Math.hypot(me.x-ox,me.y-oy)}}
+  else running=false;
+  const nz=Math.max(noiseLevel(),running?1:0);if(nz>=myNoise||t-noiseAt>400){if(nz>=myNoise)noiseAt=t;if(nz!==myNoise){myNoise=nz;sentV=-1}}// hold a loud reading briefly so pauses between words don't hide you
   if(t-lastSent>110&&(Math.abs(me.x-sentX)>.01||Math.abs(me.y-sentY)>.01||Math.abs(view.yaw-sentA)>.05||sentV!==myNoise)){lastSent=t;sentX=me.x;sentY=me.y;sentA=view.yaw;sentV=myNoise;net.update(code,{['pos/'+uid]:{x:+me.x.toFixed(2),y:+me.y.toFixed(2),a:+view.yaw.toFixed(2),v:myNoise}})}
   if(isHost())wardenThink(t,dt);
   drone(!G.over);ambience(t,walked);walked=0;
@@ -927,7 +944,7 @@ function hud(){
     else if(open&&living().length&&living().every(escaped))net.update(code,{'g/over':'win','g/endAt':now()});
   }
   const np=$('noisepill');np.hidden=pr||G.over;np.classList.toggle('low',myNoise==2);np.classList.toggle('ghost',dead(uid));
-  np.textContent=dead(uid)?'Ghost':['Quiet','Whispering','Loud'][myNoise];
+  np.textContent=dead(uid)?'Ghost':myNoise==1&&running?'Footsteps':['Quiet','Whispering','Loud'][myNoise];
   watchLocks();tip();
   renderNear();renderOver();
   $('ears').innerHTML=order().filter(id=>id!=uid).map(id=>{const p=names()[id],h=hearing(id),pe=peers[id];
@@ -951,9 +968,11 @@ function draw(t){
   cv.style.cursor=AIM?'pointer':'';
   if(AIM){const txt=typeof AIM.label=='function'?AIM.label():AIM.label;if(txt)label(txt,locked()?Wc/2:(mouse.x+1)/2*Wc,(locked()?Hc/2:(1-mouse.y)/2*Hc)+30*dpr,'#ffe6b0',16)}
   if(now()<G.startAt){cx.fillStyle='#000a';cx.fillRect(0,0,Wc,Hc);label(`The delve begins in ${Math.ceil((G.startAt-now())/1000)}`,Wc/2,Hc/2,'#fff',22)}
+  // breath left for running, only while it is not full
+  if(stam<1&&!dead(uid)&&!G.over){const w=150*dpr,h=5*dpr,x=(Wc-w)/2,y=Hc-40*dpr;cx.fillStyle='#000a';cx.fillRect(x-dpr,y-dpr,w+2*dpr,h+2*dpr);cx.fillStyle=stam<.3?'#c4412c':'#cfc7b4';cx.fillRect(x,y,w*stam,h)}
   // minimap
   mx.fillStyle='#000';mx.fillRect(0,0,mm.width,mm.height);
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(explored[y*W+x]){mx.fillStyle=world.g[y][x]=='#'?'#26302c':'#56625c';mx.fillRect(x*5,y*5,5,5)}
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(explored[y*W+x]){mx.fillStyle=world.g[y][x]=='#'?'#26302c':tombTiles().has(y*W+x)?'#38423d':'#56625c';mx.fillRect(x*5,y*5,5,5)}
   world.locks.forEach(l=>{if(explored[l.y*W+l.x]){mx.fillStyle=G.locks?.[l.id]?.solved?'#7ed99b':G.locks?.[l.id]?.shut?'#ff5a3c':'#b5733c';mx.fillRect(l.x*5,l.y*5,5,5)}});
   world.lecterns.forEach(l=>{if(explored[l.y*W+l.x]){mx.fillStyle='#e6c35c';mx.fillRect(l.x*5,l.y*5,5,5)}});
   world.banners.forEach(l=>{if(explored[l.y*W+l.x]){mx.fillStyle=BANNER_C[l.color];mx.fillRect(l.x*5,l.y*5,5,5)}});
@@ -978,74 +997,96 @@ function tip(){
     else if(n.t=='lect')t='Stand by the brass tube in this room and read the rules to whoever is at the rack.';
     else if(n.t=='tube')t='You are at a speaking tube. Anyone at the other end hears you clearly, however far away they are.';}
   else if(solvedCount()>=NEED)t='The stairs in the central hall are open. Everyone has to stand on them to escape.';
-  if(!G.over&&now()>=G.startAt&&!dead(uid)){if(n&&n.t=='lock'&&!AIM&&!(G.locks?.[n.o.id]?.solved||G.locks?.[n.o.id]?.shut))t='Look at a piece of the lock and click to use it. Hold the right mouse button to lean in.'+(pr?' '+t:'');else if(!locked()&&!n)t='Click the view to look around with the mouse.'+(t?' '+t:'')}
+  if(!G.over&&!dead(uid)&&hunted())t=chased<3?'It has seen you! Hold Space to run. Keep a tomb between you, or break its sight. It tires.':'';
+  else if(!G.over&&now()>=G.startAt&&!dead(uid)){if(n&&n.t=='lock'&&!AIM&&!(G.locks?.[n.o.id]?.solved||G.locks?.[n.o.id]?.shut))t='Look at a piece of the lock and click to use it. Hold the right mouse button to lean in.'+(pr?' '+t:'');else if(!locked()&&!n)t='Click the view to look around with the mouse.'+(t?' '+t:'')}
   el.hidden=!t;el.textContent=t;
 }
 function label(s,x,y,col,size=13){cx.font=`600 ${size*dpr}px Rubik,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.lineWidth=4*dpr;cx.strokeStyle='#000c';cx.strokeText(s,x,y);cx.fillStyle=col;cx.fillText(s,x,y)}
 /* =============== the Warden: hunts noise, one life each =============== */
 // The host runs the Warden and writes it to wd/ about 8 times a second; everyone else draws it smoothly.
 // Each player reports how loud they are (pos/<uid>/v: 0 quiet, 1 whisper, 2 talking) so the host can let the Warden hear them.
-const W_GRACE=location.search.includes('fast')?3e3:60e3,W_WANDER=1.5,W_SEEK=2.5,W_HUNT=3.7,W_SEE=6.5,W_CATCH=.7,W_EAT=4e3,EAR=[0,3.5,9];
+const W_GRACE=location.search.includes('fast')?3e3:60e3,W_WANDER=1.5,W_SEEK=2.5,W_HUNT=3.7,W_SEE=6.5,W_CATCH=.7,W_EAT=4e3,
+  W_WARN=900,W_GRAB=.3,W_TIRE=14,W_REST=3500,W_CALM=6e3,// freezes and shrieks before a chase; must hold you this long; tires after this many seconds, rests, then leaves
+  EAR=[0,3.5,9];
 let WD=null;const wdDisp={x:0,y:0,f:0,on:false};
 const dead=id=>!!G?.dead?.[id];
 const living=()=>order().filter(id=>!dead(id));
 let myNoise=0;
 function noiseLevel(){if(dead(uid)||muted||!micAn)return 0;const l=level(micAn);return l>.09?2:l>.035?1:0}
-const W_host={x:0,y:0,f:0,st:'idle',tgt:null,path:[],repath:0,lastSent:0,heard:null,seen:null,lostAt:0,eatUntil:0,spawned:false};
+const W_host={x:0,y:0,f:0,st:'idle',tgt:null,path:[],repath:0,lastSent:0,heard:null,seen:null,lostAt:0,eatUntil:0,spawned:false,warnUntil:0,restUntil:0,calmUntil:0,chase:0,grab:0};
+// it can't walk through anything you can't: walls, tombs, locks or lecterns
+const wBlock=(x,y)=>block(x,y)||(world.wSet||(world.wSet=new Set([...world.locks,...world.lecterns].map(o=>o.y*W+o.x)))).has(y*W+x);
+function wClear(ax,ay,bx,by){const n=Math.ceil(Math.hypot(bx-ax,by-ay)*5),e=.25;for(let i=1;i<=n;i++){const x=ax+(bx-ax)*i/n,y=ay+(by-ay)*i/n;for(const[u,v]of[[-e,-e],[e,-e],[-e,e],[e,e]])if(wBlock(Math.floor(x+u),Math.floor(y+v)))return false}return true}
+function wardenLeave(){// after a failed chase it heads for the chamber farthest from where it is
+  const w=W_host;let b=null,bd=-1;for(let t=0;t<40;t++){const f=randomFloor(),d=Math.hypot(f.x-w.x,f.y-w.y);if(d>bd){bd=d;b=f}}return b}
 function wardenSpawn(){// centre of the chamber farthest from the stairs
-  let best=null,bd=-1;for(let j=0;j<N;j++)for(let i=0;i<N;i++){const c={x:P*i+4.5,y:P*j+4.5},d=Math.hypot(c.x-world.stairs.x,c.y-world.stairs.y);if(d>bd&&!wall(Math.floor(c.x),Math.floor(c.y))){bd=d;best=c}}
+  let best=null,bd=-1;for(let j=0;j<N;j++)for(let i=0;i<N;i++){const c={x:P*i+4.5,y:P*j+1.5},d=Math.hypot(c.x-world.stairs.x,c.y-world.stairs.y);if(d>bd&&!wBlock(Math.floor(c.x),Math.floor(c.y))){bd=d;best=c}}
   return best;
 }
 function bfsNext(fx,fy,tx,ty){// path of tile centres from (fx,fy) to (tx,ty), 4-way, through floor
   const s=fy*W+fx,goal=ty*W+tx;if(s===goal)return[];const prev=new Int32Array(W*H).fill(-1);prev[s]=s;const q=[s];
   for(let qi=0;qi<q.length;qi++){const c=q[qi];if(c===goal)break;const cx_=c%W,cy=c/W|0;
-    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=cx_+dx,ny=cy+dy;if(wall(nx,ny))continue;const n=ny*W+nx;if(prev[n]<0){prev[n]=c;q.push(n)}}}
+    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=cx_+dx,ny=cy+dy,n=ny*W+nx;if(n!==goal&&wBlock(nx,ny))continue;if(prev[n]<0){prev[n]=c;q.push(n)}}}
   if(prev[goal]<0)return[];const out=[];for(let c=goal;c!==s;c=prev[c])out.push({x:c%W+.5,y:(c/W|0)+.5});return out.reverse();
 }
-function randomFloor(){for(let t=0;t<200;t++){const x=1+Math.random()*(W-2)|0,y=1+Math.random()*(H-2)|0;if(!wall(x,y))return{x:x+.5,y:y+.5}}return{x:world.stairs.x+.5,y:world.stairs.y+.5}}
+function randomFloor(){for(let t=0;t<200;t++){const x=1+Math.random()*(W-2)|0,y=1+Math.random()*(H-2)|0;if(!wBlock(x,y))return{x:x+.5,y:y+.5}}return{x:world.stairs.x+.5,y:world.stairs.y+.5}}
 function wardenThink(t,dt){
   const w=W_host,tn=now();
   if(world.practice||G.over||tn<G.startAt+W_GRACE)return;
   if(!w.spawned){const s=wardenSpawn();w.x=s.x;w.y=s.y;w.spawned=true;w.st='wander';w.tgt=null}
   if(tn<w.eatUntil){w.st='eat'}
+  else if(tn<w.restUntil){w.st='rest'}
   else{
     // what can it see? the nearest living player in its line of sight
-    let see=null,sd=W_SEE;
-    living().forEach(id=>{const p=id==uid?me:POS[id];if(!p)return;const d=Math.hypot(p.x-w.x,p.y-w.y);if(d<sd&&los(w,p)){sd=d;see={id,x:p.x,y:p.y}}});
+    let see=null,sd=W_SEE;const calm=tn<w.calmUntil;
+    if(!calm)living().forEach(id=>{const p=id==uid?me:POS[id];if(!p)return;const d=Math.hypot(p.x-w.x,p.y-w.y);if(d<sd&&los(w,p)){sd=d;see={id,x:p.x,y:p.y}}});
     // what can it hear? the loudest voice within earshot (walls halve the range)
     let hear=null,hv=0;
-    living().forEach(id=>{const p=id==uid?me:POS[id];if(!p)return;const n=id==uid?myNoise:(p.v||0);if(!n)return;const r=EAR[n]*(los(w,p)?1:.5),d=Math.hypot(p.x-w.x,p.y-w.y);if(d<r&&n/(d+1)>hv){hv=n/(d+1);hear={x:p.x,y:p.y}}});
-    if(see){w.st='hunt';w.seen=see;w.lostAt=tn;w.tgt={x:see.x,y:see.y}}
+    if(!calm)living().forEach(id=>{const p=id==uid?me:POS[id];if(!p)return;const n=id==uid?myNoise:(p.v||0);if(!n)return;const r=EAR[n]*(los(w,p)?1:.5),d=Math.hypot(p.x-w.x,p.y-w.y);if(d<r&&n/(d+1)>hv){hv=n/(d+1);hear={x:p.x,y:p.y}}});
+    if(w.st=='spot'){if(tn>=w.warnUntil){w.st='hunt';w.lostAt=tn;w.repath=0}}
+    else if(see&&w.st!='hunt'){w.st='spot';w.warnUntil=tn+W_WARN;w.chase=0;w.seen=see;w.lostAt=tn;w.path=[]}// a beat to react before it runs
+    if(w.st=='spot'){if(see)w.seen=see;w.tgt={x:w.seen.x,y:w.seen.y};w.f=Math.atan2(w.x-w.seen.x,w.y-w.seen.y)}
+    else if(see){w.st='hunt';w.seen=see;w.lostAt=tn;w.tgt={x:see.x,y:see.y}}
     else if(w.st=='hunt'&&tn-w.lostAt<3500){/* keep going to the last place it saw them */}
     else if(hear){w.st='seek';w.tgt=hear;w.repath=0}
-    else if(w.st!='wander'&&(!w.path.length)){w.st='wander';w.tgt=null}
+    else if(w.st!='wander'&&w.st!='rest'&&(!w.path.length)){w.st='wander';w.tgt=null}
+    if(w.st=='hunt'&&(w.chase+=dt)>W_TIRE){w.st='rest';w.restUntil=tn+W_REST;w.calmUntil=w.restUntil+W_CALM;w.grab=0;w.tgt=wardenLeave();w.path=bfsNext(Math.floor(w.x),Math.floor(w.y),Math.floor(w.tgt.x),Math.floor(w.tgt.y));w.repath=t+W_REST;wardenSend(t);return}
+    if(w.st=='rest')w.st='wander';
     if(w.st=='wander'&&(!w.tgt||!w.path.length))w.tgt=randomFloor(),w.repath=0;
-    if(t>w.repath){w.repath=t+(w.st=='hunt'?250:700);w.path=bfsNext(Math.floor(w.x),Math.floor(w.y),Math.floor(w.tgt.x),Math.floor(w.tgt.y))}
+    if(w.st!='spot'&&t>w.repath){w.repath=t+(w.st=='hunt'?250:700);w.path=bfsNext(Math.floor(w.x),Math.floor(w.y),Math.floor(w.tgt.x),Math.floor(w.tgt.y))}
     // walk the path; on a hunt the last step goes straight at the player
-    const sp=(w.st=='hunt'?W_HUNT:w.st=='seek'?W_SEEK:W_WANDER)*dt;let n=w.path[0];
-    if(w.st=='hunt'&&w.seen&&see&&w.path.length<=2)n={x:see.x,y:see.y};
-    if(n){const dx=n.x-w.x,dy=n.y-w.y,d=Math.hypot(dx,dy);if(d<=sp){w.x=n.x;w.y=n.y;if(w.path[0]===n)w.path.shift()}else{w.x+=dx/d*sp;w.y+=dy/d*sp}if(d>.01)w.f=Math.atan2(-dx,-dy)}
-    // catch
-    if(see){const p=see.id==uid?me:POS[see.id];if(p&&Math.hypot(p.x-w.x,p.y-w.y)<W_CATCH){
+    const sp=(w.st=='spot'?0:w.st=='hunt'?W_HUNT:w.st=='seek'||calm?W_SEEK:W_WANDER)*dt;let n=w.path[0];
+    if(w.st=='hunt'&&see&&(w.path.length<=1||wClear(w.x,w.y,see.x,see.y)))n={x:see.x,y:see.y};
+    if(n&&sp){const dx=n.x-w.x,dy=n.y-w.y,d=Math.hypot(dx,dy);if(d<=sp){w.x=n.x;w.y=n.y;if(w.path[0]===n)w.path.shift()}else{w.x+=dx/d*sp;w.y+=dy/d*sp}if(d>.01)w.f=Math.atan2(-dx,-dy)}
+    // catch: it has to keep hold for a moment, so someone still running away isn't taken by network delay
+    const hp=see&&w.st=='hunt'?(see.id==uid?me:POS[see.id]):null;w.grab=hp&&Math.hypot(hp.x-w.x,hp.y-w.y)<W_CATCH?w.grab+dt:0;
+    if(w.grab>0){if(w.grab>=W_GRAB){w.grab=0;
       const upd={['g/dead/'+see.id]:tn};w.eatUntil=tn+W_EAT;w.path=[];w.st='eat';
       if(living().length<=1){upd['g/over']='lose';upd['g/endAt']=tn;upd['g/why']='warden'}
       net.update(code,upd)}}
   }
-  if(t-w.lastSent>120){w.lastSent=t;net.update(code,{wd:{x:+w.x.toFixed(2),y:+w.y.toFixed(2),f:+w.f.toFixed(2),st:w.st}})}
+  wardenSend(t);
 }
-function wardenReset(){Object.assign(W_host,{st:'idle',tgt:null,path:[],spawned:false,eatUntil:0,seen:null});wdDisp.on=false}
+function wardenSend(t){const w=W_host;if(t-w.lastSent>120){w.lastSent=t;net.update(code,{wd:{x:+w.x.toFixed(2),y:+w.y.toFixed(2),f:+w.f.toFixed(2),st:w.st,p:(w.st=='spot'||w.st=='hunt'||w.st=='rest')&&w.seen?w.seen.id:null}})}}
+function wardenReset(){Object.assign(W_host,{st:'idle',tgt:null,path:[],spawned:false,eatUntil:0,seen:null,warnUntil:0,restUntil:0,calmUntil:0,chase:0,grab:0});wdDisp.on=false;wdWas='';stam=1;chased=0}
 // what you hear and feel when it is near
-let nextBeat=0,nextScrape=0,scared=false;
+let nextBeat=0,nextScrape=0,scared=false,wdWas='',chased=0;
+const hunted=()=>!!WD&&WD.p==uid&&(WD.st=='spot'||WD.st=='hunt');
 function wardenFeel(t){
   if(!WD||world.practice){return 0}
   if(!wdDisp.on){wdDisp.x=WD.x;wdDisp.y=WD.y;wdDisp.f=WD.f;wdDisp.on=true}
   const k=.15;wdDisp.x+=(WD.x-wdDisp.x)*k;wdDisp.y+=(WD.y-wdDisp.y)*k;let df=WD.f-wdDisp.f;df=Math.atan2(Math.sin(df),Math.cos(df));wdDisp.f+=df*.15;
   if(dead(uid)||G.over)return 0;
-  const d=Math.hypot(wdDisp.x-me.x,wdDisp.y-me.y),prox=clamp(1-(d-2)/9,0,1);
+  const d=Math.hypot(wdDisp.x-me.x,wdDisp.y-me.y),prox=Math.max(clamp(1-(d-2)/9,0,1),hunted()?.75:0);
+  if(WD.st!==wdWas){const was=wdWas;wdWas=WD.st;if(WD.st=='spot'&&d<16){shriek(wdDisp.x,wdDisp.y,clamp(1.1-d/16,.2,1));if(WD.p==uid)chased++}
+    else if(WD.st=='rest'&&was=='hunt'&&d<16){scrape(wdDisp.x,wdDisp.y,.8);if(WD.p==uid)toast('The Warden is spent. Slip away before it recovers.')}}
   if(prox>0&&t>nextBeat){nextBeat=t+1100-prox*650;tone(58,.18,'sine',.25*prox);setTimeout(()=>tone(52,.2,'sine',.18*prox),170)}
   if(d<14&&t>nextScrape){nextScrape=t+1800+Math.random()*2200;scrape(wdDisp.x,wdDisp.y,clamp(1-d/14,0,1))}
   return prox;
 }
+function shriek(x,y,vol){// it has seen someone: a rising scream from where it stands
+  if(!actx)return;const T=actx.currentTime,g=actx.createGain(),out=spot(x,y);g.gain.setValueAtTime(0,T);g.gain.linearRampToValueAtTime(.2*vol,T+.12);g.gain.setValueAtTime(.2*vol,T+.55);g.gain.linearRampToValueAtTime(0,T+.95);g.connect(out);
+  [310,327,466].forEach(f=>{const o=actx.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(f,T);o.frequency.exponentialRampToValueAtTime(f*2.6,T+.5);o.frequency.exponentialRampToValueAtTime(f*1.7,T+.95);o.connect(g);o.start(T);o.stop(T+1)})}
 function scrape(x,y,vol){
   if(!actx||vol<=0)return;const T=actx.currentTime,src=actx.createBufferSource();src.buffer=crackle();
   const bp=actx.createBiquadFilter();bp.type='bandpass';bp.frequency.setValueAtTime(700,T);bp.frequency.linearRampToValueAtTime(380,T+.9);bp.Q.value=3;
@@ -1201,10 +1242,15 @@ function build3D(){
     box(.12,.85,.12,wood,0,.42,0,g);box(.5,.05,.4,wood,0,.02,0,g);const top=box(.62,.05,.44,mat(0x6b4524),0,.9,.02,g);top.rotation.x=.45;
     const page=mat(0xefe2bd);const p1=box(.26,.012,.34,page,-.14,.93,.04,g),p2=box(.26,.012,.34,page,.14,.93,.04,g);p1.rotation.x=p2.rotation.x=.45;p1.rotation.z=.06;p2.rotation.z=-.06;
     box(.05,.1,.05,mat(0xeeeeee),.3,.95,-.12,g);flame(g,.3,1.0,-.12,.8)});
+  world.tombs.forEach(t=>{const g=new T.Group();g.position.set(t.x+t.w/2,0,t.y+t.h/2);if(t.h>t.w)g.rotation.y=Math.PI/2;root.add(g);const L=Math.max(t.w,t.h),st=mat(0x6a6252),dk=mat(0x3f3a30);
+    box(L-.04,.1,.96,dk,0,.05,0,g);box(L-.16,.42,.78,st,0,.3,0,g);box(L-.04,.1,.94,mat(0x7d7462),0,.56,0,g);
+    for(let i=0;i<L*2;i++)[-1,1].forEach(e=>box(.3,.24,.02,dk,(i-L+.5)*.46,.3,e*.395,g));
+    if(L>1){box(1.5,.09,.34,mat(0x8d8470),-.1,.65,0,g);const hd=new T.Mesh(new T.SphereGeometry(.15,7,5),mat(0x8d8470));hd.position.set(.8,.68,0);g.add(hd);box(.3,.05,.12,mat(0x9a917b),.1,.72,0,g)}
+    else{const u=new T.Mesh(new T.CylinderGeometry(.16,.1,.22,8),mat(0x7a4a30));u.position.y=.72;g.add(u)}});
   world.banners.forEach(b=>{const g=new T.Group();g.position.set(b.x+.5,0,b.y+.03);root.add(g);
     box(.8,.04,.04,mat(0x6b4524),0,1.62,0,g);const c=new T.Mesh(new T.PlaneGeometry(.56,.95),mat(BANNER_C[b.color],{side:T.DoubleSide}));c.position.set(0,1.12,.01);g.add(c);
     const ring=new T.Mesh(new T.TorusGeometry(.1,.018,4,12),mat(0xe6c35c));ring.position.set(0,1.25,.025);g.add(ring)});
-  world.tubes.forEach(tb=>tb.m.forEach(m=>{const g=new T.Group();g.position.set(m.x+.5,0,m.y+.5);faceRoom(g,m.x+.5,m.y+.5,m.room);root.add(g);
+  world.tubes.forEach(tb=>tb.m.forEach(m=>{const g=new T.Group(),ta=tubeAt(m);g.position.set(ta.x+.5,0,ta.y+.5);faceRoom(g,m.x+.5,m.y+.5,m.room);root.add(g);
     const open=tubeOpen(tb),brass=mat(open?0xb8902e:0x6e6a60);
     const pipe=new T.Mesh(new T.CylinderGeometry(.06,.06,WALL_H,6),brass);pipe.position.set(0,WALL_H/2,-.25);g.add(pipe);
     const elbow=new T.Mesh(new T.CylinderGeometry(.06,.06,.3,6),brass);elbow.rotation.x=Math.PI/2;elbow.position.set(0,1.15,-.12);g.add(elbow);
@@ -1322,7 +1368,8 @@ function drawWarden(t){
   const on=!!WD&&!world.practice&&wdDisp.on;if(!R3.wd){if(!on)return;R3.wd=wardenModel()}
   const m=R3.wd;m.g.visible=on;if(!on)return;
   const st=WD.st,s=t/1000;m.g.position.set(wdDisp.x,0,wdDisp.y);m.g.rotation.y=wdDisp.f;
-  m.g.rotation.z=Math.sin(s*1.7)*.03;m.arms.forEach((a,i)=>a.rotation.x=st=='hunt'?-.9+Math.sin(s*9+i*3)*.25:Math.sin(s*1.3+i*2)*.12);
+  m.g.rotation.z=Math.sin(s*1.7)*.03;m.arms.forEach((a,i)=>a.rotation.x=st=='spot'?-2.6+Math.sin(s*30+i)*.08:st=='rest'?-.5+Math.sin(s*3)*.06:st=='hunt'?-.9+Math.sin(s*9+i*3)*.25:Math.sin(s*1.3+i*2)*.12);
+  m.g.rotation.order='YXZ';m.g.rotation.x+=((st=='rest'?-.42+Math.sin(s*3)*.04:st=='spot'?.14:0)-m.g.rotation.x)*.15;
   m.head.rotation.z=st=='eat'?.5:Math.sin(s*.7)*.15;
 }
 function callBeam(k,c){
@@ -1373,7 +1420,7 @@ requestAnimationFrame(frame);
 setInterval(()=>{if(G&&G.started&&world&&!$('play').hidden)hud()},250);
 
 /* =============== debug hooks for automated tests =============== */
-window.__gen=gen;window.__reroll=reroll;window.__uc={prog,press:v=>act(v),aim:()=>AIM,scr(id,v){const p=R3.lockObjs[id].parts.find(p=>p.v===v),q=p.hit.getWorldPosition(new THREE.Vector3()).project(R3.camera),b=cv.getBoundingClientRect();return[b.left+(q.x+1)/2*b.width,b.top+(1-q.y)/2*b.height]},get me(){return me},get world(){return world},get G(){return G},peers,hearing,attach,W_host,get WD(){return WD},setPos(x,y,a){me.x=x;me.y=y;if(a!=null)view.yaw=a},view};
+window.__gen=gen;window.__reroll=reroll;window.__uc={prog,press:v=>act(v),aim:()=>AIM,scr(id,v){const p=R3.lockObjs[id].parts.find(p=>p.v===v),q=p.hit.getWorldPosition(new THREE.Vector3()).project(R3.camera),b=cv.getBoundingClientRect();return[b.left+(q.x+1)/2*b.width,b.top+(1-q.y)/2*b.height]},get me(){return me},get world(){return world},get G(){return G},peers,hearing,attach,W_host,get WD(){return WD},get stam(){return stam},free,setPos(x,y,a){me.x=x;me.y=y;if(a!=null)view.yaw=a},view};
 
 show('home');
 }
