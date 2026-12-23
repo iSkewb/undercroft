@@ -4,7 +4,7 @@ const fs=require('fs'),path=require('path');
   require('./bundle.js');
   const {packager}=await import('@electron/packager');
   const [dir]=await packager({dir:__dirname,out:path.join(__dirname,'dist'),overwrite:true,platform:'win32',arch:'x64',asar:true,
-    icon:path.join(__dirname,'icon.ico'),prune:false,ignore:[/^\/node_modules/,/^\/dist/,/^\/(bundle|pack)\.js$/,/^\/package-lock\.json$/,/^\/\.gitignore$/,/^\/icon\.ico$/],
+    icon:path.join(__dirname,'icon.ico'),prune:false,ignore:[/^\/index\.html$/,/^\/node_modules/,/^\/dist/,/^\/(bundle|pack)\.js$/,/^\/package-lock\.json$/,/^\/\.gitignore$/,/^\/icon\.ico$/],
     win32metadata:{CompanyName:'Game Night',FileDescription:'Undercroft',ProductName:'Undercroft'}});
   const loc=path.join(dir,'locales');for(const f of fs.readdirSync(loc))if(f!='en-US.pak')fs.unlinkSync(path.join(loc,f));
   fs.writeFileSync(path.join(dir,'HOW TO PLAY.txt'),[

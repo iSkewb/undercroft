@@ -1,8 +1,8 @@
-// Copies ../index.html into game/ and swaps every web address for a file on disk.
+// Copies index.html into game/ and swaps every web address for a file on disk.
 const fs=require('fs'),path=require('path');
 const out=path.join(__dirname,'game'),nm=p=>path.join(__dirname,'node_modules',p);
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out);
-let html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+let html=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');
 const swap=(from,to)=>{if(!html.includes(from))throw Error('index.html changed, not found: '+from);html=html.replace(from,()=>to)};
 const copy=(from,name)=>fs.copyFileSync(nm(from),path.join(out,name));
 

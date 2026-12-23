@@ -1,6 +1,6 @@
 # Undercroft desktop app
 
-An Electron window around `../index.html`, the same game the website runs. App and website players can share a room.
+The whole game is `index.html` here, shown in an Electron window. The website now only points to the download.
 
     npm install
     npm run start            # play it here
