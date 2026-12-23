@@ -203,6 +203,10 @@ details.plain{font-size:12px;color:#5a4a2c}details.plain summary{cursor:pointer}
 /* lectern how-to and sentence rules */
 .howto{margin:0 0 4px;padding-left:20px;display:grid;gap:5px}
 .howto li{font-family:'IM Fell English',serif;font-size:15px;line-height:1.35}
+.levels{display:grid;gap:5px;margin:6px 0 8px}
+.levels button{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;padding:8px 12px;background:#10171a;color:var(--ink);border:1px solid var(--line);border-radius:8px;font:inherit;opacity:1}
+.levels button:disabled{cursor:default}.levels button:not(:disabled):hover{border-color:var(--dim)}
+.levels button.on{border-color:var(--gold);background:#2a2413}.levels b{font:700 20px 'Grenze Gotisch',serif;color:var(--gold)}.levels i{color:var(--green);font-style:normal}.levels small{font-size:12px;letter-spacing:1px}.levels em{display:inline-block;width:104px;text-align:right;font-style:normal;letter-spacing:0;color:var(--dim)}
 .srules{list-style:none;margin:0;padding:0;display:grid;gap:2px}
 .srules li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:6px;padding:6px 2px;border-bottom:1px solid #6b4f2455}
 .srules .no{font:700 20px 'Grenze Gotisch',serif;color:#5a3a10}
@@ -236,10 +240,10 @@ details.plain{font-size:12px;color:#5a4a2c}details.plain summary{cursor:pointer}
       <ol class="rules">
         <li>Everyone walks the dark crypt with a lantern. You hear players clearly within 3 tiles, fading out by 8. Walls muffle.</li>
         <li><b>Locks</b> sit in some chambers: bell racks, skull walls, drowned paths, sigil dials, lever walls and stone choirs. The <b>rules</b> for each lock are on a <b>lectern</b> in another chamber, always out of earshot.</li>
-        <li>The person at the lock describes it. The person at the lectern reads the rules. One lock's lectern is two chambers away, so its rules pass down a line of people, and voices break up at the edge of earshot. Get your voices in range: relay through people in between, meet in a doorway, or use the brass <b>speaking tubes</b> that link far chambers.</li>
-        <li><b>The Warden</b> wakes after a minute. It wanders, walks toward voices and hunts anyone it sees. Whisper and it can only hear you up close. It shrieks before it charges: hold <b>Space</b> to run, circle a tomb or break its sight, and after a while it tires. If it catches you, you're out for the rest of the run: you can still watch and listen, but nobody can hear you.</li>
+        <li>The person at the lock describes it. The person at the lectern reads the rules. Deeper down, one lock's lectern is two chambers away, so its rules pass down a line of people, and voices break up at the edge of earshot. Get your voices in range: relay through people in between, meet in a doorway, or use the brass <b>speaking tubes</b> that link far chambers.</li>
+        <li><b>The Warden</b> waits below the first floor. It wanders, walks toward voices and hunts anyone it sees. Whisper and it can only hear you up close. It shrieks before it charges: hold <b>Space</b> to run, circle a tomb or break its sight, and after a while it tires. If it catches you, you're out for the rest of the run: you can still watch and listen, but nobody can hear you.</li>
         <li><b>Callouts</b> (keys 1 to 6) reach everyone and mark the map, but the party only has a few. Each sealed lock earns 2 more.</li>
-        <li>Open 4 of the 5 locks, then everyone gets to the stairs in the central hall before the candle burns out. A mistake burns 45 seconds and re-rolls the lock; three mistakes seal it shut for good. A lock also re-rolls when everyone walks away from it or from its lectern, so someone has to stay at each. The candle lasts 17 minutes for 2 or 3 players, 15 for 4 and 13 for 5 or 6.</li>
+        <li>There are <b>five floors</b>, each harder than the last. Open enough locks, then everyone gets to the stairs before the candle burns out. A mistake burns time and re-rolls the lock. Below the first floor, three mistakes seal a lock for good, and a lock changes if everyone walks away from it or from its lectern.</li>
       </ol>
     </section>
   </div>
@@ -252,10 +256,11 @@ details.plain{font-size:12px;color:#5a4a2c}details.plain summary{cursor:pointer}
       <div><p class="muted">Room code</p><div id="code" class="code"></div><p id="invite" class="hint">Friends open this page and enter the code, or use <span id="link"></span></p></div>
       <ul id="players" class="plist"></ul>
       <p class="hint">In the lobby everyone hears everyone. Once the delve starts, distance matters. Use headphones so your mic doesn't pick up other players.</p>
-      <div class="row"><button id="start" class="big">Start the delve</button><button id="practice" class="ghost">Practice room first</button></div>
-      <p id="lobbynote" class="hint"></p>
     </section>
     <section class="box">
+      <div><p class="muted">Which floor?</p><div id="levels" class="levels"></div><p id="levelnote" class="hint"></p></div>
+      <div class="row"><button id="start" class="big">Start the delve</button><button id="practice" class="ghost">Practice room first</button></div>
+      <p id="lobbynote" class="hint"></p>
       <h3>Controls</h3>
       <ul class="rules">
         <li>Click the view to look around with the mouse. WASD moves, the arrow keys move and turn. Hold Space to run (short, and it can be heard).</li>
@@ -327,12 +332,28 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* =============== tuning =============== */
 const NEAR=3,FAR=9,LIGHT=5.5,SPEED=4.2,RAD=.3,REACH=1.7;
-const DURATION=15*60e3,STRIKE=45e3,NEED=4,START_CHARGES=4;
+const VER=2;// bump when worlds or rules change: a room only takes players with the same version
+/* =============== the five floors, easiest first ===============
+   cols x rows chambers, hub = the stair hall. near / chain / far = how many locks of each kind (one relay away / a line of people / speaking tube), extra = spare tubes.
+   rules, pats, turn = how thick the bell rules and skull book are. min = candle minutes for 2-3, 4 and 5-6 players. strike = seconds a mistake burns.
+   shut: three mistakes seal a lock. leave: walking away re-rolls. w = the Warden (null = none): grace before it wakes, chase speed, sight, hearing, seconds until it tires.
+   look = wall and floor tint, sky light, and how far you see. */
+const LEVELS=[
+  {name:'The Cellar',news:'Two locks, plenty of time, and nothing hunting you.',cols:2,rows:2,hub:[0,1],near:1,chain:0,far:1,extra:0,types:['bells','flood'],need:2,rules:3,pats:4,turn:false,min:[15,15,15],strike:15,charges:6,shut:false,leave:false,w:null,look:{wall:0xffe2b8,floor:0xffeed8,sky:0x8a8070,k:1.35,see:17}},
+  {name:'The Catacombs',news:'New: skull walls and levers, locks that change when you leave them, and a slow, sleepy Warden.',cols:3,rows:2,hub:[1,1],near:2,chain:0,far:1,extra:0,types:['ossuary','levers','bells'],need:2,rules:4,pats:6,turn:false,min:[15,14,13],strike:30,charges:5,shut:true,leave:true,w:{name:'slow',grace:150e3,hunt:3.1,see:5,ear:.7,tire:8},look:{wall:0xffffff,floor:0xffffff,sky:0x6c7c84,k:1.1,see:15}},
+  {name:'The Cloister',news:'New: dials that need a banner from a third room, turned skull walls, and a Warden that wakes sooner.',cols:3,rows:3,hub:[1,1],near:3,chain:0,far:1,extra:1,types:['sigil',['bells','ossuary','flood','levers']],need:3,rules:5,pats:8,turn:true,min:[16,15,14],strike:40,charges:4,shut:true,leave:true,w:{name:'waking',grace:90e3,hunt:3.4,see:6,ear:.85,tire:11},look:{wall:0xc4e6c8,floor:0xcfe8d0,sky:0x587c6c,k:1,see:14}},
+  {name:'The Undercroft',news:'New: singing stone heads, and one lock whose rules pass down a line of people.',cols:3,rows:3,hub:[1,1],near:3,chain:1,far:1,extra:2,types:[['bells','ossuary','flood','sigil','levers','choir']],need:4,rules:5,pats:8,turn:true,min:[17,15,13],strike:45,charges:4,shut:true,leave:true,w:{name:'hunting',grace:60e3,hunt:3.7,see:6.5,ear:1,tire:14},look:{wall:0xffffff,floor:0xffffff,sky:0x5a7488,k:.95,see:14}},
+  {name:'The Deep',news:'All six locks in twelve chambers. The torches are out, and the Warden is faster and hears more.',cols:4,rows:3,hub:[1,1],near:3,chain:1,far:2,extra:1,types:[['bells','ossuary','flood','sigil','levers','choir']],need:5,rules:5,pats:8,turn:true,min:[21,19,17],strike:60,charges:3,shut:true,leave:true,dark:true,w:{name:'fast',grace:40e3,hunt:3.9,see:7,ear:1.15,tire:16},look:{wall:0xb0b8ff,floor:0xa8b0e8,sky:0x4a5a90,k:.75,see:11.5}},
+];
+const PRACTICE={...LEVELS[0],name:'Practice room',need:1,rules:5,charges:9,strike:0};
+const lvN=()=>clamp(G?.lvl||1,1,LEVELS.length);
+const LV=()=>G?.mode=='practice'?PRACTICE:LEVELS[lvN()-1];
+const seals=n=>`${n} seal${n==1?'':'s'}`;
 const COLORS=['#5ec8f0','#f2c14e','#c58cf2','#ff9a6b','#7ed99b','#f27aa8'];
 const CALLS=['Here','Need a reader','On my way','Wait','Got it','Lost'];
 
 /* =============== world generation (same seed gives the same crypt everywhere) =============== */
-const N=3,P=10,W=29,H=29;
+const P=10;let NX=3,NY=3,HUB=[1,1],W=29,H=29;// the size of the crypt being played, set by gen()
 const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const METALS=['iron','bronze','silver','gold'],ROPES=['red','blue','white','black'],ORD=['first','second','third','last'];
 const METAL_C={iron:'#6d737a',bronze:'#b5733c',silver:'#d3dade',gold:'#e6c35c'},ROPE_C={red:'#e24a3b',blue:'#3b7de2',white:'#eeeeee',black:'#1a1a1a'};
@@ -372,19 +393,19 @@ const rotMask=(m,r)=>{let o=0;for(let i=0;i<16;i++)if(m>>i&1)o|=1<<rot4(i,r);ret
 const pop16=m=>{let c=0;for(let i=0;i<16;i++)c+=m>>i&1;return c};
 // The lectern side of a lock (rules, pattern book, map, table) is fixed for the run.
 // The lock side is re-rolled from its version number: every mistake, and every time it is left unattended, bumps the version.
-function makeLock(type,R,ri,pk,sh){
+function makeLock(type,R,ri,pk,sh,lv){
   const seed=ri(2**30);
   if(type=='bells'){
-    const rules=sh(RULES.slice()).slice(0,5).map(t=>t(pk)),dflt=pk(ORD);
+    const rules=sh(RULES.slice()).slice(0,lv.rules).map(t=>t(pk)),dflt=pk(ORD);
     rules.push({t:`Otherwise, ring the ${dflt} bell.`,ic:[[{n:'else'}],[{s:dflt}]],f:b=>oi(dflt,b.length)});
     return{seed,rf:rules,rules:rules.map(r=>r.t),ics:rules.map(r=>r.ic)};
   }
   if(type=='ossuary'){
     const pats=[];
-    while(pats.length<8){let m=0;for(let i=0;i<16;i++)if(R()<.38)m|=1<<i;const c=pop16(m);
+    while(pats.length<lv.pats){let m=0;for(let i=0;i<16;i++)if(R()<.38)m|=1<<i;const c=pop16(m);
       if(c<5||c>7||[1,2,3].some(r=>rotMask(m,r)==m)||pats.some(p=>[0,1,2,3].some(r=>rotMask(p.m,r)==m)))continue;
       pats.push({m,t:ri(16)})}
-    return{seed,pats};
+    return{seed,pats,turn:lv.turn};
   }
   if(type=='flood'){
     let c=ri(6);const path=[[c,5]];
@@ -421,7 +442,7 @@ function reroll(l,v){
     const ps=Object.keys(byPos);
     if(!ps.length)return reroll(l,v+1000);
     const pos=+pk(ps);l.bells=pk(byPos[pos]);l.ans=pos;
-  }else if(l.type=='ossuary'){const p=l.pats[ri(8)],r=ri(4);l.m=rotMask(p.m,r);l.ans=rot4(p.t,r)}
+  }else if(l.type=='ossuary'){const p=l.pats[ri(l.pats.length)],r=l.turn?ri(4):0;l.m=rotMask(p.m,r);l.ans=rot4(p.t,r)}
   else if(l.type=='levers'){
     for(let t=0;t<200;t++){const o=EMBLEMS.slice();for(let i=4;i>0;i--){const j=ri(i+1);[o[i],o[j]]=[o[j],o[i]]}
       l.row=o;l.ans=o.map(e=>{const q=l.lr.find(x=>x.e==e);return q.f(o)==q.up});if(l.ans.some(x=>x)&&l.ans.some(x=>!x))break}}
@@ -429,33 +450,37 @@ function reroll(l,v){
   else if(l.type=='sigil'){l.n=10+ri(90);l.ans=l.table[l.color][CONDS[l.ci].f(l.n)?0:1]}
 }
 const SPOT={lock:[[2,2],[6,6],[2,6],[6,2]],banner:[4,1],tube:[[7,1],[1,7],[1,1],[7,7]]};
-const roomName=([i,j])=>{const v=['north','','south'][j],h=['west','','east'][i];return !v&&!h?'central hall':[v,h].filter(Boolean).join('-')+' chamber'};
-function gen(seed,practice){
+const roomName=([i,j])=>{if(i==HUB[0]&&j==HUB[1])return'stair hall';const v=j==0?'north':j==NY-1?'south':'',m=(NX-1)/2,h=i<m?'west':i>m?'east':'',far=NX>3&&(i==0||i==NX-1)?'far ':'';return far+[v,h].filter(Boolean).join('-')+' chamber'};
+function gen(seed,lv){
+  const practice=lv===PRACTICE;[NX,NY,HUB]=practice?[3,1,[1,0]]:[lv.cols,lv.rows,lv.hub];W=NX*P-1;H=NY*P-1;const isHub=(i,j)=>i==HUB[0]&&j==HUB[1];
   const R=rng(seed),ri=n=>R()*n|0,pk=a=>a[ri(a.length)],sh=a=>{for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
   const g=Array.from({length:H},()=>Array(W).fill('#'));
   const carve=(i,j)=>{for(let y=1;y<=7;y++)for(let x=1;x<=7;x++)g[P*j+y][P*i+x]='.'};
   const link=([i,j,dx])=>{for(let k=8;k<=10;k++){if(dx)g[P*j+4][P*i+k]='.';else g[P*j+k][P*i+4]='.'}};
   const names=sh([...SAINTS]),locks=[],lecterns=[],banners=[],tubes=[];
   const at=([i,j],[x,y])=>[P*i+x,P*j+y];
-  const addLock=(id,type,a,[lx,ly],b,[rx,ry],name)=>{const l={id,type,x:lx,y:ly,room:a,name,...makeLock(type,R,ri,pk,sh)};reroll(l,0);locks.push(l);lecterns.push({id,x:rx,y:ry,room:b});return l};
+  const addLock=(id,type,a,[lx,ly],b,[rx,ry],name)=>{const l={id,type,x:lx,y:ly,room:a,name,...makeLock(type,R,ri,pk,sh,lv)};reroll(l,0);locks.push(l);lecterns.push({id,x:rx,y:ry,room:b});return l};
   if(practice){
     [0,1,2].forEach(i=>carve(i,0));link([0,0,1,0]);link([1,0,1,0]);
     addLock(0,'bells',[0,0],at([0,0],[2,2]),[2,0],at([2,0],[6,6]),'Rack of Saint '+names[0]);
     const a=at([0,0],[1,4]),b=at([2,0],[7,5]);
     tubes.push({id:0,m:[{x:a[0],y:a[1],room:[0,0]},{x:b[0],y:b[1],room:[2,0]}],gate:null});
-    return{g,locks,lecterns,banners,tubes,tombs:[],stairs:{x:P+4,y:4},practice:true};
+    return{g,locks,lecterns,banners,tubes,tombs:[],stairs:{x:P+4,y:4},practice:true,look:lv.look};
   }
-  for(let j=0;j<N;j++)for(let i=0;i<N;i++)carve(i,j);
-  const edges=[];for(let j=0;j<N;j++)for(let i=0;i<N;i++){if(i<N-1)edges.push([i,j,1,0]);if(j<N-1)edges.push([i,j,0,1])}
-  // the outer chambers form a ring and the central hall joins it 2 or 3 times, so every chamber has at least two ways out
-  const hub=([i,j,dx,dy])=>(i==1&&j==1)||(i+dx==1&&j+dy==1);
-  const keep=[...edges.filter(e=>!hub(e)),...sh(edges.filter(hub)).slice(0,2+ri(2))];keep.forEach(link);
+  for(let j=0;j<NY;j++)for(let i=0;i<NX;i++)carve(i,j);
+  const edges=[];for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){if(i<NX-1)edges.push([i,j,1,0]);if(j<NY-1)edges.push([i,j,0,1])}
+  // the outer chambers form a ring and the stair hall joins it 2 or 3 times, so every chamber has at least two ways out
+  // (small floors have no inner chambers, so every doorway is kept; on the widest one the two inner chambers are joined and get 2 more doors each)
+  const inner=(i,j)=>i>0&&j>0&&i<NX-1&&j<NY-1,ins=edges.filter(([i,j,dx,dy])=>inner(i,j)||inner(i+dx,j+dy)),both=ins.filter(([i,j,dx,dy])=>inner(i,j)&&inner(i+dx,j+dy));
+  const keep=edges.filter(e=>!ins.includes(e)).concat(both);
+  for(let j=1;j<NY-1;j++)for(let i=1;i<NX-1;i++)keep.push(...sh(ins.filter(e=>!both.includes(e)&&((e[0]==i&&e[1]==j)||(e[0]+e[2]==i&&e[1]+e[3]==j)))).slice(0,2+(both.length?0:ri(2))));
+  keep.forEach(link);
   // low tombs: you can see and hear over them but nobody can walk through them, so there is always something to run round
-  const tombs=[{x:P+4,y:P+2,w:1,h:1},{x:P+4,y:P+6,w:1,h:1}];
-  for(let j=0;j<N;j++)for(let i=0;i<N;i++)if(i!=1||j!=1)tombs.push(R()<.5?{x:P*i+3,y:P*j+4,w:3,h:1}:{x:P*i+4,y:P*j+3,w:1,h:3});
+  const tombs=[{x:P*HUB[0]+4,y:P*HUB[1]+2,w:1,h:1},{x:P*HUB[0]+4,y:P*HUB[1]+6,w:1,h:1}];
+  for(let j=0;j<NY;j++)for(let i=0;i<NX;i++)if(!isHub(i,j))tombs.push(R()<.5?{x:P*i+3,y:P*j+4,w:3,h:1}:{x:P*i+4,y:P*j+3,w:1,h:3});
   // pillars break up sight lines and sound inside some chambers
-  for(let j=0;j<N;j++)for(let i=0;i<N;i++)if((i!=1||j!=1)&&R()<.5){const[a,b]=pk([[2,6],[6,2]]);g[P*j+b][P*i+a]='#'}
-  const all=[];for(let j=0;j<N;j++)for(let i=0;i<N;i++)all.push([i,j]);
+  for(let j=0;j<NY;j++)for(let i=0;i<NX;i++)if(!isHub(i,j)&&R()<.5){const[a,b]=pk([[2,6],[6,2]]);g[P*j+b][P*i+a]='#'}
+  const all=[];for(let j=0;j<NY;j++)for(let i=0;i<NX;i++)all.push([i,j]);
   const far=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])>=2;
   // Pairs: 3 sit in neighbouring chambers joined by a corridor, 10 to 11 tiles apart, so one person in the doorway can relay.
   const CH_DOOR=5.5;// chain ends sit close to the doors into the middle chamber, so 2 people in between can carry it
@@ -468,46 +493,52 @@ function gen(seed,practice){
     const freeSpots=r=>SPOT.lock.filter(s=>{const[x,y]=at(r,s);return g[y][x]=='.'&&!used.has(r+'|'+s)&&cnt(r)<2});
     const take=(r,s)=>used.set(r+'|'+s,1);
     for(const d of sh(doors.slice())){
-      if(res.length==3)break;
+      if(res.length==lv.near)break;
       for(const[a,b]of sh([[d.a,d.b],[d.b,d.a]])){
         const opts=[];freeSpots(a).forEach(sa=>freeSpots(b).forEach(sb=>{const[ax,ay]=at(a,sa),[bx,by]=at(b,sb),dd=Math.hypot(ax-bx,ay-by);
           if(dd>=FAR+1&&dd<=12&&Math.hypot(ax+.5-d.x,ay+.5-d.y)<=7.5&&Math.hypot(bx+.5-d.x,by+.5-d.y)<=7.5)opts.push([sa,sb])}));
         if(opts.length){const[sa,sb]=pk(opts);take(a,sa);take(b,sb);res.push([a,sa,b,sb,false]);break}
       }
     }
-    if(res.length<3)continue;
-    const chains=[],linked=(a,c)=>doors.some(d=>(d.a+''==a+''&&d.b+''==c+'')||(d.a+''==c+''&&d.b+''==a+''));
+    if(res.length<lv.near)continue;
+    let inChain=()=>false;
+    if(lv.chain){const chains=[],linked=(a,c)=>doors.some(d=>(d.a+''==a+''&&d.b+''==c+'')||(d.a+''==c+''&&d.b+''==a+''));
     doors.forEach(d1=>doors.forEach(d2=>{if(d1===d2)return;const mid=[d1.a,d1.b].find(r=>[d2.a,d2.b].some(q=>q+''==r+''));if(!mid)return;
       const a=[d1.a,d1.b].find(r=>r+''!=mid+''),c=[d2.a,d2.b].find(r=>r+''!=mid+'');if(a+''==c+''||linked(a,c))return;
       freeSpots(a).forEach(sa=>freeSpots(c).forEach(sc=>{const[ax,ay]=at(a,sa),[qx,qy]=at(c,sc);
         if(Math.hypot(ax-qx,ay-qy)>=14&&Math.hypot(ax+.5-d1.x,ay+.5-d1.y)<=CH_DOOR&&Math.hypot(qx+.5-d2.x,qy+.5-d2.y)<=CH_DOOR)chains.push([a,sa,c,sc,'chain'])}))}));
     if(!chains.length)continue;
-    let chn=pk(chains);if(R()<.5)chn=[chn[2],chn[3],chn[0],chn[1],'chain'];take(chn[0],chn[1]);take(chn[2],chn[3]);res.splice(ri(4),0,chn);
-    const inChain=r=>r+''==chn[0]+''||r+''==chn[2]+'';
-    const fp=[];all.forEach(a=>all.forEach(b=>{if(far(a,b)&&!inChain(a)&&!inChain(b))freeSpots(a).forEach(sa=>freeSpots(b).forEach(sb=>fp.push([a,sa,b,sb,true])))}));
-    if(!fp.length)continue;
-    res.splice(ri(5),0,pk(fp));place=res;
+    let chn=pk(chains);if(R()<.5)chn=[chn[2],chn[3],chn[0],chn[1],'chain'];take(chn[0],chn[1]);take(chn[2],chn[3]);res.splice(ri(res.length+1),0,chn);
+    inChain=r=>r+''==chn[0]+''||r+''==chn[2]+''}
+    const farRooms=new Set();let ok=true;
+    for(let q=0;q<lv.far&&ok;q++){const fp=[];all.forEach(a=>all.forEach(b=>{if(far(a,b)&&!inChain(a)&&!inChain(b)&&!farRooms.has(a+'')&&!farRooms.has(b+''))freeSpots(a).forEach(sa=>freeSpots(b).forEach(sb=>fp.push([a,sa,b,sb,true])))}));
+    if(!fp.length){ok=false;break}
+    const f=pk(fp);take(f[0],f[1]);take(f[2],f[3]);farRooms.add(f[0]+'').add(f[2]+'');res.splice(ri(res.length+1),0,f)}
+    if(ok)place=res;
   }
-  const types=sh([...TYPES]),bannerRooms=new Set(),chainRooms=new Set();let farPair=null;
+  if(!place)return gen(seed+1,lv);// very rare: no room for every pair, so try the next crypt
+  // plain entries always appear, a nested list fills whatever is left
+  const fixed=lv.types.filter(t=>typeof t=='string'),types=sh([...fixed,...sh((lv.types.find(Array.isArray)||[]).slice())].slice(0,place.length)),bannerRooms=new Set(),chainRooms=new Set(),farPairs=[];
   place.forEach(([a,sa,b,sb,kind],id)=>{
     const type=types[id],l=addLock(id,type,a,at(a,sa),b,at(b,sb),`${TITLE[type]} of Saint ${names[id]}`);l.far=kind===true;l.chain=kind=='chain';
-    if(l.far)farPair=[a,b,sa,sb];if(l.chain){chainRooms.add(a+'');chainRooms.add(b+'')}
+    if(l.far)farPairs.push([a,b,sa,sb]);if(l.chain){chainRooms.add(a+'');chainRooms.add(b+'')}
     if(type=='sigil'){const opts=all.filter(r=>r+''!=a+''&&r+''!=b+''&&!bannerRooms.has(r+''));const br=pk(opts);bannerRooms.add(br+'');
       const[bx,by]=at(br,SPOT.banner);banners.push({id,x:bx,y:by,room:br,color:l.color})}
   });
-  // three speaking tubes: the first bridges the far pair (mouths beside the lock and the lectern), the others link random far-apart chambers;
-  // the last one opens only when a lock in one of its chambers is sealed
+  // speaking tubes: one bridges each far pair (mouths beside the lock and the lectern), the extras link random far-apart chambers;
+  // with two extras, the last one opens only when a lock in one of its chambers is sealed
   const mouthRooms=new Set(),near=(s)=>SPOT.tube.slice().sort((p,q)=>Math.hypot(p[0]-s[0],p[1]-s[1])-Math.hypot(q[0]-s[0],q[1]-s[1]))[0];
-  for(let k=0;k<3;k++){
+  farPairs.forEach(f=>{mouthRooms.add(f[0]+'');mouthRooms.add(f[1]+'')});
+  for(let k=0;k<lv.far+lv.extra;k++){
     let pair=null,spots=null;
-    if(k==0&&farPair){pair=[farPair[0],farPair[1]];spots=[near(farPair[2]),near(farPair[3])]}
+    const farPair=farPairs[k];if(farPair){pair=[farPair[0],farPair[1]];spots=[near(farPair[2]),near(farPair[3])]}
     else for(let t=0;t<60&&!pair;t++){const a=pk(all),b=pk(all);if(far(a,b)&&!mouthRooms.has(a+'')&&!mouthRooms.has(b+'')&&!chainRooms.has(a+'')&&!chainRooms.has(b+''))pair=[a,b]}
     if(!pair)break;pair.forEach(r=>mouthRooms.add(r+''));
     const m=pair.map((r,q)=>{const[x,y]=at(r,spots?spots[q]:pk(SPOT.tube));return{x,y,room:r}});
-    let gate=null;if(k==2){const l=locks.find(l=>pair.some(r=>r+''==l.room+''));gate=l?l.id:0}
+    let gate=null;if(lv.extra>1&&k==lv.far+lv.extra-1){const l=locks.find(l=>pair.some(r=>r+''==l.room+''));gate=l?l.id:0}
     tubes.push({id:k,m,gate});
   }
-  return{g,locks,lecterns,banners,tubes,tombs,stairs:{x:P+4,y:P+4}};
+  return{g,locks,lecterns,banners,tubes,tombs,stairs:{x:P*HUB[0]+4,y:P*HUB[1]+4},dark:!!lv.dark,look:lv.look};
 }
 
 /* =============== state =============== */
@@ -603,6 +634,8 @@ const clang=()=>{tone(140,.7,'square',.12,.5);tone(97,.9,'sawtooth',.08,.6)};
 const chime=()=>[0,.12,.24].forEach((d,i)=>setTimeout(()=>tone(660*[1,1.25,1.5][i],1.4,'sine',.1),d*1000));
 
 /* =============== home =============== */
+// the deepest floor this computer has finished
+const best=()=>+ls('uc2-best')||0;
 if(APP){$('quit').hidden=false;$('quit').onclick=()=>APP.quit();$('invite').textContent='Friends open Undercroft on their computer and type in this code. F11 switches full screen.'}
 $('name').value=ls('uc2-name')||'';
 const hashCode=(location.hash||'').slice(1).toUpperCase();if(hashCode.length==4)$('joincode').value=hashCode;
@@ -610,11 +643,12 @@ const myName=()=>{const n=$('name').value.trim()||'Delver';ls('uc2-name',n);retu
 $('create').onclick=async()=>{
   ensureCtx();const A='ABCDEFGHJKLMNPQRSTUVWXYZ';let c;
   for(let t=0;t<8;t++){c=Array.from({length:4},()=>A[Math.random()*A.length|0]).join('');if(!(await net.get(c,'g')))break}
-  await net.update(c,{'g/host':uid,'g/created':Date.now()});enter(c);
+  await net.update(c,{'g/host':uid,'g/created':Date.now(),'g/ver':VER,'g/lvl':Math.min(LEVELS.length,best()+1)});enter(c);
 };
 $('join').onclick=async()=>{
   ensureCtx();const c=$('joincode').value.trim().toUpperCase();if(c.length!=4){$('homeerr').textContent='Room codes are 4 letters.';return}
-  if(!(await net.get(c,'g'))){$('homeerr').textContent=`No room called ${c}.`;return}enter(c);
+  const g=await net.get(c,'g');if(!g){$('homeerr').textContent=`No room called ${c}.`;return}
+  if((g.ver||1)!==VER){$('homeerr').textContent='That room was made with a different version of Undercroft. Everyone needs the newest download.';return}enter(c);
 };
 $('joincode').onkeydown=e=>{if(e.key=='Enter')$('join').click()};
 async function enter(c){
@@ -639,10 +673,10 @@ function onG(){
   syncPeers();
   if(!G.started){world=null;seedFor=null;renderLobby();prevG=G;return}
   if(seedFor!==G.seed){
-    world=gen(G.seed,G.mode=='practice');seedFor=G.seed;explored=new Uint8Array(W*H);seenCalls=new Set(Object.keys(G.calls||{}));
+    world=gen(G.seed,LV());seedFor=G.seed;explored=new Uint8Array(W*H);seenCalls=new Set(Object.keys(G.calls||{}));
     const i=order().indexOf(uid),sp=[[-.8,-.8],[.8,-.8],[-.8,.8],[.8,.8],[0,-1.1],[0,1.1]][Math.max(0,i)%6];
     me.x=world.stairs.x+.5+sp[0];me.y=world.stairs.y+.5+sp[1];sentX=-1;view.yaw=Math.atan2(sp[0],sp[1]);view.pitch=0;
-    show('play');resize();nearKey='';wardenReset();scared=false;
+    show('play');resize();nearKey='';wardenReset();scared=false;Object.keys(attended).forEach(k=>delete attended[k]);
   }
   world.locks.forEach(l=>{const v=G.locks?.[l.id]?.v||0;if(v!==l.v)reroll(l,v)});
   diffEvents(prevG,G);prevG=G;
@@ -654,7 +688,7 @@ function diffEvents(a,b){
   world.locks.forEach(l=>{const x=L[l.id]||{},y=LA[l.id]||{};
     if(x.solved&&!y.solved){chime();toast(`${who(x.solved)} sealed the ${l.name}.`)}
     if((x.strikes||0)>(y.strikes||0)){clang();toast(x.shut&&!y.shut?`The ${l.name} sealed itself shut after three mistakes.`:`A mistake at the ${l.name}. It re-rolls.${world.practice?'':' The candle gutters.'}`)}});
-  if(!world.practice&&solvedCount()>=NEED&&Object.values(LA).filter(l=>l.solved).length<NEED){chime();toast('The stairs in the central hall are open. Everyone get to them!')}
+  if(!world.practice&&solvedCount()>=LV().need&&Object.values(LA).filter(l=>l.solved).length<LV().need){chime();toast('The stairs in the stair hall are open. Everyone get to them!')}
   Object.keys(b.dead||{}).forEach(id=>{if(!(a.dead||{})[id]){if(id==uid)caughtScare();else{toast(`${who(id)} was taken by the Warden.`);tone(70,1.2,'sawtooth',.12,.5)}}});
   for(const[k,c]of Object.entries(b.calls||{}))if(!seenCalls.has(k)){seenCalls.add(k);bellSfx(c.k);toast(`${who(c.u)}: ${CALLS[c.k]}`)}
 }
@@ -667,15 +701,20 @@ function renderLobby(){
   $('players').innerHTML=order().map(id=>{const p=names()[id],pe=peers[id];
     const st=id==uid?(mic?'you':'you, no mic'):!p.mic?'no mic':pe&&pe.state=='connected'?'voice connected':'voice connecting…';
     return `<li><span class="dot" data-talk="${id}" style="--hc:${p.c}"></span>${esc(p.n)}${id==G.host?' <span class="hint">(host)</span>':''}<small data-st="${id}">${st}</small></li>`}).join('');
-  $('start').hidden=$('practice').hidden=!isHost();$('lobbynote').textContent=isHost()?`${order().length} in the room. Best with 4 to 6.`:'Waiting for the host to start.';
+  $('start').hidden=$('practice').hidden=!isHost();$('lobbynote').textContent=isHost()?`${order().length} in the room. Best with 4 to 6.`:'The host picks the floor and starts.';renderLevels();
 }
 // the candle: small parties get longer, big ones shorter (relays are easier with more people)
-const partyCandle=()=>{const n=order().length;return(n<=3?17:n==4?15:13)*60e3};
-const begin=mode=>net.update(code,{'g/mode':mode,'g/started':true,'g/seed':Math.random()*2**31|0,'g/startAt':now()+1500,'g/strikes':0,'g/charges':mode?9:START_CHARGES,'g/locks':null,'g/calls':null,'g/over':null,'g/why':null,'g/dead':null,'pos':null,'wd':null});
-$('practice').onclick=()=>begin('practice');
-$('start').onclick=()=>{
-  net.update(code,{'g/mode':null,'g/why':null,'g/started':true,'g/seed':Math.random()*2**31|0,'g/startAt':now()+1500,'g/strikes':0,'g/charges':START_CHARGES,'g/dur':partyCandle(),'g/locks':null,'g/calls':null,'g/over':null,'g/dead':null,'pos':null,'wd':null});
-};
+const candle=lv=>{const n=order().length;return lv.min[n<=3?0:n==4?1:2]*60e3};
+const begin=(mode,lvl)=>{const lv=mode?PRACTICE:LEVELS[lvl-1];
+  net.update(code,{'g/mode':mode||null,'g/lvl':lvl,'g/dur':candle(lv),'g/started':true,'g/seed':Math.random()*2**31|0,'g/startAt':now()+(mode?1500:6000),'g/strikes':0,'g/charges':lv.charges,'g/locks':null,'g/calls':null,'g/over':null,'g/why':null,'g/dead':null,'pos':null,'wd':null})};
+$('practice').onclick=()=>begin('practice',lvN());
+$('start').onclick=()=>begin(null,lvN());
+const ROMAN=['I','II','III','IV','V'];
+function renderLevels(){
+  $('levels').innerHTML=LEVELS.map((l,i)=>`<button data-lvl="${i+1}" class="${lvN()==i+1?'on':''}" ${isHost()?'':'disabled'}><b>${ROMAN[i]}</b><span>${l.name}${i<best()?' <i title="You finished this floor">✓</i>':''}</span><small>${'🔒'.repeat(l.near+l.chain+l.far)}<em>${l.w?.name||'no'} Warden</em></small></button>`).join('');
+  const l=LEVELS[lvN()-1];$('levelnote').textContent=`${l.news} Open ${l.need} of ${l.near+l.chain+l.far} locks in ${candle(l)/60e3} minutes.`;
+}
+$('levels').onclick=e=>{const b=e.target.closest('[data-lvl]');if(b&&isHost())net.update(code,{'g/lvl':+b.dataset.lvl})};
 setInterval(()=>{
   if(!G||G.started||$('lobby').hidden)return;
   document.querySelectorAll('[data-talk]').forEach(el=>{const id=el.dataset.talk;el.classList.toggle('talk',(id==uid?(muted?0:level(micAn)):level(peers[id]?.an))>.03)});
@@ -711,7 +750,7 @@ function hearing(id){
   const edge=g>0?clamp((d-5)/(FAR-5),0,1)+(muf?.35:0):0;
   return{g,muf,d,edge:Math.min(1,edge),lx:(rx*Rv.x+ry*Rv.y)/dd,lz:-(rx*F.x+ry*F.y)/dd};
 }
-const remaining=()=>G?(G.dur||DURATION)-(now()-G.startAt)-(G.strikes||0)*STRIKE:0;
+const remaining=()=>G?(G.dur||15*60e3)-(now()-G.startAt)-(G.strikes||0)*LV().strike*1e3:0;
 const solvedCount=()=>Object.values(G?.locks||{}).filter(l=>l.solved).length;
 
 /* =============== input =============== */
@@ -787,7 +826,7 @@ const LOCKUI={
     input:(l,i)=>i===l.ans?'solve':'strike'},
   ossuary:{
     help:'Say which skulls have a lit candle, row by row. The lectern says which skull to press. Look at it and click.',
-    lect:l=>`<ol class="howto"><li>Ask which skulls on the wall have a <b>lit candle</b>, row by row. On this page a filled dot <i class="dotk on"></i> is a lit candle and an empty dot <i class="dotk"></i> is dark.</li><li>Find the one pattern below with the same lit candles. <b>The wall may be turned</b> a quarter or half turn, so try turning the page in your head.</li><li>Tell them to press the skull with the <b>red ring</b> <i class="dotk tgt"></i>, counting from the same turned corner.</li></ol><div class="ossbook">${l.pats.map((p,k)=>`<div><b>${'ABCDEFGH'[k]}</b>${ossGrid(p.m,p.t)}</div>`).join('')}</div>`,
+    lect:l=>`<ol class="howto"><li>Ask which skulls on the wall have a <b>lit candle</b>, row by row. On this page a filled dot <i class="dotk on"></i> is a lit candle and an empty dot <i class="dotk"></i> is dark.</li><li>Find the one pattern below with the same lit candles. ${l.turn?'<b>The wall may be turned</b> a quarter or half turn, so try turning the page in your head.':''}</li><li>Tell them to press the skull with the <b>red ring</b> <i class="dotk tgt"></i>${l.turn?', counting from the same turned corner':''}.</li></ol><div class="ossbook">${l.pats.map((p,k)=>`<div><b>${'ABCDEFGH'[k]}</b>${ossGrid(p.m,p.t)}</div>`).join('')}</div>`,
     input:(l,i)=>i===l.ans?'solve':'strike'},
   flood:{
     help:'A stone model of a drowned path. Your candle stands at the near edge and a skull is carved on one tile. Tell the lectern where both are. They steer you to the gold edge on the far side: click the next tile to step there.',
@@ -819,7 +858,7 @@ function renderNear(){
   if(!n){el.hidden=true;return}el.hidden=false;el.className='';
   if(n.t=='lock'){const l=n.o,U=LOCKUI[l.type],left=MAX_STRIKES-(st.strikes||0);
     el.innerHTML=`<h3>${l.name}</h3>${st.solved?`<p class="muted">Sealed by ${who(st.solved)}. This lock is done.</p>`:st.shut?`<p class="muted" style="color:var(--red)">Three mistakes. This lock has sealed itself shut for good.</p>`:`<p class="hint">${U.help}</p>`}
-      ${st.solved||st.shut?'':`<p class="hint">${st.strikes&&!world.practice?`<b style="color:var(--red)">${left} mistake${left>1?'s':''} left before it seals shut.</b> `:''}<span class="reroll">↻ re-rolls on a mistake, or when the lock or its lectern is left alone</span></p>`}`;
+      ${st.solved||st.shut?'':`<p class="hint">${st.strikes&&LV().shut&&!world.practice?`<b style="color:var(--red)">${left} mistake${left>1?'s':''} left before it seals shut.</b> `:''}<span class="reroll">↻ re-rolls on a mistake${LV().leave?', or when the lock or its lectern is left alone':''}</span></p>`}`;
   }else if(n.t=='lect'){const l=world.locks[n.o.id],st=G.locks?.[l.id]||{};el.className='gold';
     el.innerHTML=`<h3>Lectern</h3><p class="muted">For the <b>${l.name}</b>.${st.solved?' That lock is already sealed.':''}</p>${l.chain?'<p class="hint">Its lock is two chambers away with no tube. Pass the rules down a line of people.</p>':''}${LOCKUI[l.type].lect(l)}`;
   }else if(n.t=='banner'){const b=n.o,l=world.locks[b.id];
@@ -837,15 +876,15 @@ function solve(l){
 const MAX_STRIKES=3;
 const shutCount=()=>Object.values(G?.locks||{}).filter(l=>l.shut).length;
 function strike(l){
-  const st=G.locks?.[l.id]||{},n=(st.strikes||0)+1,shut=!world.practice&&n>=MAX_STRIKES;
+  const st=G.locks?.[l.id]||{},n=(st.strikes||0)+1,shut=LV().shut&&!world.practice&&n>=MAX_STRIKES;
   const upd={['g/locks/'+l.id+'/strikes']:n,['g/locks/'+l.id+'/v']:(st.v||0)+1,'g/strikes':(G.strikes||0)+1};
-  if(shut){upd['g/locks/'+l.id+'/shut']=true;if(shutCount()+1>world.locks.length-NEED){upd['g/over']='lose';upd['g/endAt']=now();upd['g/why']='shut'}}
+  if(shut){upd['g/locks/'+l.id+'/shut']=true;if(shutCount()+1>world.locks.length-LV().need){upd['g/over']='lose';upd['g/endAt']=now();upd['g/why']='shut'}}
   net.update(code,upd);
 }
 // A lock re-rolls when the last person standing at it walks away, so nobody can look and then go read the lectern.
 const attended={};
 function watchLocks(){
-  if(!isHost()||G.over||now()<G.startAt)return;const upd={};
+  if(!isHost()||G.over||now()<G.startAt||!LV().leave)return;const upd={};
   world.locks.forEach(l=>{const st=G.locks?.[l.id]||{};if(st.solved||st.shut)return;
     const here=living().some(id=>{const p=id==uid?me:POS[id];return p&&Math.hypot(p.x-l.x-.5,p.y-l.y-.5)<REACH+.3});
     // the lectern too: walk away from the rules and they change, so nobody can memorise them and carry them over
@@ -868,8 +907,14 @@ const escaped=id=>{const p=id==uid?me:POS[id];return p&&Math.hypot(p.x-world.sta
 function renderOver(){
   const el=$('over');if(!G.over){el.hidden=true;return}
   if(!el.hidden&&el.dataset.k==G.over)return;el.dataset.k=G.over;el.hidden=false;if(document.pointerLockElement)document.exitPointerLock();
-  el.innerHTML=`<div class="box"><h2>${G.over=='practice'?'Practice done':G.over=='win'?'Down the stairs':G.why=='shut'?'The crypt seals itself':G.why=='warden'?'The Warden took everyone':'The candle dies'}</h2><p class="muted">${G.over=='practice'?'That is the whole trick: the lock and its rules are never in earshot, so you bridge the gap with tubes, relays and callouts. The real crypt has six kinds of lock, one lock whose rules pass down a chain of people, and the Warden: it hunts voices, so whisper when it is near.':`${Math.min(solvedCount(),NEED)} of ${NEED} seals broken${G.strikes?`, ${G.strikes} mistake${G.strikes>1?'s':''}`:''}.${G.over=='win'?(order().some(dead)?` ${living().length} of ${order().length} made it out.`:' Everyone made it out.'):''}`}</p>${isHost()?'<button id="again" class="big">Back to the lobby</button>':'<p class="hint">Waiting for the host.</p>'}</div>`;
-  const a=$('again');if(a)a.onclick=()=>net.update(code,{'g/started':false,'g/over':null,'g/dead':null,'pos':null,'wd':null});
+  const n=lvN(),lv=LV(),win=G.over=='win',end=win&&n==LEVELS.length,pr=G.over=='practice';if(win&&n>best())ls('uc2-best',n);
+  const title=pr?'Practice done':end?'The bottom of the Undercroft':win?`${lv.name}: down the stairs`:G.why=='shut'?'The crypt seals itself':G.why=='warden'?'The Warden took everyone':'The candle dies';
+  const text=pr?'That is the whole trick: the lock and its rules are never in earshot, so you bridge the gap with tubes, relays and callouts. Start with the Cellar, and each floor below it gets harder.'
+    :`${Math.min(solvedCount(),lv.need)} of ${seals(lv.need)} broken${G.strikes?`, ${G.strikes} mistake${G.strikes>1?'s':''}`:''}.${win?(order().some(dead)?` ${living().length} of ${order().length} made it out.`:' Everyone made it out.'):''}${end?' There is nothing further down. Probably.':win?` Next is <b>${LEVELS[n].name.replace('The','the')}</b>. ${LEVELS[n].news}${order().some(dead)?' Everyone the Warden took is back.':''}`:''}`;
+  const go=pr?'':end?'':win?`<button id="next" class="big">Go down to ${LEVELS[n].name.replace('The','the')}</button>`:`<button id="next" class="big">Try ${lv.name.replace('The','the')} again</button>`;
+  el.innerHTML=`<div class="box"><h2>${title}</h2><p class="muted">${text}</p>${isHost()?`${go}<button id="again" class="${go?'ghost':'big'}">Back to the lobby</button>`:'<p class="hint">Waiting for the host.</p>'}</div>`;
+  const a=$('again'),nx=$('next');if(nx)nx.onclick=()=>begin(null,win?n+1:n);
+  if(a)a.onclick=()=>net.update(code,{'g/started':false,'g/over':null,'g/dead':null,'pos':null,'wd':null,'g/lvl':win&&!end?n+1:n});
 }
 
 /* =============== render loop =============== */
@@ -941,13 +986,13 @@ function hud(){
   else if(now()<G.startAt)$('candle').textContent='Lighting the candle…';
   else $('candle').textContent=`Candle ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
   $('candle').classList.toggle('low',!pr&&s<=60&&now()>=G.startAt);
-  const open=!pr&&solvedCount()>=NEED;
-  $('seals').textContent=pr?'One lock to open':open?`Stairs open: ${living().filter(escaped).length} of ${living().length} there`:`Seals ${solvedCount()} of ${NEED}`;$('charges').textContent=`Callouts ${G.charges||0}`;
+  const open=!pr&&solvedCount()>=LV().need;
+  $('seals').textContent=pr?'One lock to open':open?`Stairs open: ${living().filter(escaped).length} of ${living().length} there`:`Seals ${solvedCount()} of ${LV().need}`;$('charges').textContent=`Callouts ${G.charges||0}`;
   if(!G.over&&isHost()&&now()>=G.startAt){
     if(!pr&&ms<=0)net.update(code,{'g/over':'lose','g/endAt':now()});
     else if(open&&living().length&&living().every(escaped))net.update(code,{'g/over':'win','g/endAt':now()});
   }
-  const np=$('noisepill');np.hidden=pr||G.over;np.classList.toggle('low',myNoise==2);np.classList.toggle('ghost',dead(uid));
+  const np=$('noisepill');np.hidden=pr||G.over||!LV().w;np.classList.toggle('low',myNoise==2);np.classList.toggle('ghost',dead(uid));
   np.textContent=dead(uid)?'Ghost':myNoise==1&&running?'Footsteps':['Quiet','Whispering','Loud'][myNoise];
   watchLocks();tip();
   renderNear();renderOver();
@@ -971,7 +1016,9 @@ function draw(t){
   if(locked()){cx.fillStyle=AIM?'#ffd27a':'#ffffff55';const q=AIM?2.5:1;cx.fillRect(Wc/2-q*dpr,Hc/2-q*dpr,2*q*dpr,2*q*dpr)}
   cv.style.cursor=AIM?'pointer':'';
   if(AIM){const txt=typeof AIM.label=='function'?AIM.label():AIM.label;if(txt)label(txt,locked()?Wc/2:(mouse.x+1)/2*Wc,(locked()?Hc/2:(1-mouse.y)/2*Hc)+30*dpr,'#ffe6b0',16)}
-  if(now()<G.startAt){cx.fillStyle='#000a';cx.fillRect(0,0,Wc,Hc);label(`The delve begins in ${Math.ceil((G.startAt-now())/1000)}`,Wc/2,Hc/2,'#fff',22)}
+  if(now()<G.startAt){cx.fillStyle='#000c';cx.fillRect(0,0,Wc,Hc);const lv=LV();if(!world.practice)label(`${ROMAN[lvN()-1]} · ${lv.name}`,Wc/2,Hc/2-70*dpr,'#e6c35c',34);
+    if(!world.practice){const ws=lv.news.split(' '),ln=[''];cx.font=`600 ${16*dpr}px Rubik,sans-serif`;ws.forEach(w=>{const q=(ln.at(-1)+' '+w).trim();if(cx.measureText(q).width>Math.min(Wc*.8,560*dpr))ln.push(w);else ln[ln.length-1]=q});ln.forEach((q,i)=>label(q,Wc/2,Hc/2+(-22+i*24)*dpr,'#ece6d8',16))}
+    label(`${Math.ceil((G.startAt-now())/1000)}`,Wc/2,Hc/2+60*dpr,'#fff',26)}
   // breath left for running, only while it is not full
   if(stam<1&&!dead(uid)&&!G.over){const w=150*dpr,h=5*dpr,x=(Wc-w)/2,y=Hc-40*dpr;cx.fillStyle='#000a';cx.fillRect(x-dpr,y-dpr,w+2*dpr,h+2*dpr);cx.fillStyle=stam<.3?'#c4412c':'#cfc7b4';cx.fillRect(x,y,w*stam,h)}
   // minimap
@@ -986,9 +1033,9 @@ function draw(t){
 }
 const isWall=(x,y)=>x<0||y<0||x>=W||y>=H||world.g[y][x]=='#';
 const hash=(x,y)=>{let h=x*374761393+y*668265263;h=(h^h>>>13)*1274126177;return (h^h>>>16)>>>0};
-function torches(){ // a torch on the north wall of each chamber, either side of the doorway
+function torches(){ // a torch on the north wall of each chamber, either side of the doorway (in the Deep, only the stair hall is lit)
   if(world.torches)return world.torches;const T=[];
-  for(let y=1;y<H;y++)for(let x=0;x<W;x++)if(isWall(x,y-1)&&!isWall(x,y)&&(x%P==2||x%P==6)&&y%P==1)T.push({x,y:y-1});
+  for(let y=1;y<H;y++)for(let x=0;x<W;x++)if(isWall(x,y-1)&&!isWall(x,y)&&(x%P==2||x%P==6)&&y%P==1&&(!world.dark||(x/P|0)==HUB[0]&&(y/P|0)==HUB[1]))T.push({x,y:y-1});
   return world.torches=T;
 }
 function tip(){
@@ -1000,7 +1047,12 @@ function tip(){
     else if(n.t=='lock')t='Describe these bells out loud. The brass speaking tube right here carries your voice to the tube by the lectern.';
     else if(n.t=='lect')t='Stand by the brass tube in this room and read the rules to whoever is at the rack.';
     else if(n.t=='tube')t='You are at a speaking tube. Anyone at the other end hears you clearly, however far away they are.';}
-  else if(solvedCount()>=NEED)t='The stairs in the central hall are open. Everyone has to stand on them to escape.';
+  else if(lvN()==1&&solvedCount()<LV().need){
+    if(!n)t='Split up. Find the locks and the glowing lecterns: each lectern holds the rules for a lock in another room.';
+    else if(n.t=='lock')t='Describe what you see, out loud, to whoever is at the lectern for this lock.';
+    else if(n.t=='lect')t='Read these rules to whoever is at the lock. Out of earshot? Have someone stand between you, or use a brass tube.';
+    else if(n.t=='tube')t='Anyone at the other end of this tube hears you clearly.';}
+  else if(solvedCount()>=LV().need)t='The stairs in the stair hall are open. Everyone has to stand on them to escape.';
   if(!G.over&&!dead(uid)&&hunted())t=chased<3?'It has seen you! Hold Space to run. Keep a tomb between you, or break its sight. It tires.':'';
   else if(!G.over&&now()>=G.startAt&&!dead(uid)){if(n&&n.t=='lock'&&!AIM&&!(G.locks?.[n.o.id]?.solved||G.locks?.[n.o.id]?.shut))t='Look at a piece of the lock and click to use it. Hold the right mouse button to lean in.'+(pr?' '+t:'');else if(!locked()&&!n)t='Click the view to look around with the mouse.'+(t?' '+t:'')}
   el.hidden=!t;el.textContent=t;
@@ -1009,8 +1061,8 @@ function label(s,x,y,col,size=13){cx.font=`600 ${size*dpr}px Rubik,sans-serif`;c
 /* =============== the Warden: hunts noise, one life each =============== */
 // The host runs the Warden and writes it to wd/ about 8 times a second; everyone else draws it smoothly.
 // Each player reports how loud they are (pos/<uid>/v: 0 quiet, 1 whisper, 2 talking) so the host can let the Warden hear them.
-const W_GRACE=location.search.includes('fast')?3e3:60e3,W_WANDER=1.5,W_SEEK=2.5,W_HUNT=3.7,W_SEE=6.5,W_CATCH=.7,W_EAT=4e3,
-  W_WARN=900,W_GRAB=.3,W_TIRE=14,W_REST=3500,W_CALM=6e3,// freezes and shrieks before a chase; must hold you this long; tires after this many seconds, rests, then leaves
+const W_FAST=location.search.includes('fast'),W_WANDER=1.5,W_SEEK=2.5,W_CATCH=.7,W_EAT=4e3,
+  W_WARN=900,W_GRAB=.3,W_REST=3500,W_CALM=6e3,// freezes and shrieks before a chase; must hold you this long; rests when tired, then leaves. Speed, sight, hearing and stamina are per level (LEVELS.w)
   EAR=[0,3.5,9];
 let WD=null;const wdDisp={x:0,y:0,f:0,on:false};
 const dead=id=>!!G?.dead?.[id];
@@ -1024,7 +1076,7 @@ function wClear(ax,ay,bx,by){const n=Math.ceil(Math.hypot(bx-ax,by-ay)*5),e=.25;
 function wardenLeave(){// after a failed chase it heads for the chamber farthest from where it is
   const w=W_host;let b=null,bd=-1;for(let t=0;t<40;t++){const f=randomFloor(),d=Math.hypot(f.x-w.x,f.y-w.y);if(d>bd){bd=d;b=f}}return b}
 function wardenSpawn(){// centre of the chamber farthest from the stairs
-  let best=null,bd=-1;for(let j=0;j<N;j++)for(let i=0;i<N;i++){const c={x:P*i+4.5,y:P*j+1.5},d=Math.hypot(c.x-world.stairs.x,c.y-world.stairs.y);if(d>bd&&!wBlock(Math.floor(c.x),Math.floor(c.y))){bd=d;best=c}}
+  let best=null,bd=-1;for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const c={x:P*i+4.5,y:P*j+1.5},d=Math.hypot(c.x-world.stairs.x,c.y-world.stairs.y);if(d>bd&&!wBlock(Math.floor(c.x),Math.floor(c.y))){bd=d;best=c}}
   return best;
 }
 function bfsNext(fx,fy,tx,ty){// path of tile centres from (fx,fy) to (tx,ty), 4-way, through floor
@@ -1035,18 +1087,18 @@ function bfsNext(fx,fy,tx,ty){// path of tile centres from (fx,fy) to (tx,ty), 4
 }
 function randomFloor(){for(let t=0;t<200;t++){const x=1+Math.random()*(W-2)|0,y=1+Math.random()*(H-2)|0;if(!wBlock(x,y))return{x:x+.5,y:y+.5}}return{x:world.stairs.x+.5,y:world.stairs.y+.5}}
 function wardenThink(t,dt){
-  const w=W_host,tn=now();
-  if(world.practice||G.over||tn<G.startAt+W_GRACE)return;
+  const w=W_host,tn=now(),q=LV().w;
+  if(!q||world.practice||G.over||tn<G.startAt+(W_FAST?3e3:q.grace))return;
   if(!w.spawned){const s=wardenSpawn();w.x=s.x;w.y=s.y;w.spawned=true;w.st='wander';w.tgt=null}
   if(tn<w.eatUntil){w.st='eat'}
   else if(tn<w.restUntil){w.st='rest'}
   else{
     // what can it see? the nearest living player in its line of sight
-    let see=null,sd=W_SEE;const calm=tn<w.calmUntil;
+    let see=null,sd=q.see;const calm=tn<w.calmUntil;
     if(!calm)living().forEach(id=>{const p=id==uid?me:POS[id];if(!p)return;const d=Math.hypot(p.x-w.x,p.y-w.y);if(d<sd&&los(w,p)){sd=d;see={id,x:p.x,y:p.y}}});
     // what can it hear? the loudest voice within earshot (walls halve the range)
     let hear=null,hv=0;
-    if(!calm)living().forEach(id=>{const p=id==uid?me:POS[id];if(!p)return;const n=id==uid?myNoise:(p.v||0);if(!n)return;const r=EAR[n]*(los(w,p)?1:.5),d=Math.hypot(p.x-w.x,p.y-w.y);if(d<r&&n/(d+1)>hv){hv=n/(d+1);hear={x:p.x,y:p.y}}});
+    if(!calm)living().forEach(id=>{const p=id==uid?me:POS[id];if(!p)return;const n=id==uid?myNoise:(p.v||0);if(!n)return;const r=EAR[n]*q.ear*(los(w,p)?1:.5),d=Math.hypot(p.x-w.x,p.y-w.y);if(d<r&&n/(d+1)>hv){hv=n/(d+1);hear={x:p.x,y:p.y}}});
     if(w.st=='spot'){if(tn>=w.warnUntil){w.st='hunt';w.lostAt=tn;w.repath=0}}
     else if(see&&w.st!='hunt'){w.st='spot';w.warnUntil=tn+W_WARN;w.chase=0;w.seen=see;w.lostAt=tn;w.path=[]}// a beat to react before it runs
     if(w.st=='spot'){if(see)w.seen=see;w.tgt={x:w.seen.x,y:w.seen.y};w.f=Math.atan2(w.x-w.seen.x,w.y-w.seen.y)}
@@ -1054,12 +1106,12 @@ function wardenThink(t,dt){
     else if(w.st=='hunt'&&tn-w.lostAt<3500){/* keep going to the last place it saw them */}
     else if(hear){w.st='seek';w.tgt=hear;w.repath=0}
     else if(w.st!='wander'&&w.st!='rest'&&(!w.path.length)){w.st='wander';w.tgt=null}
-    if(w.st=='hunt'&&(w.chase+=dt)>W_TIRE){w.st='rest';w.restUntil=tn+W_REST;w.calmUntil=w.restUntil+W_CALM;w.grab=0;w.tgt=wardenLeave();w.path=bfsNext(Math.floor(w.x),Math.floor(w.y),Math.floor(w.tgt.x),Math.floor(w.tgt.y));w.repath=t+W_REST;wardenSend(t);return}
+    if(w.st=='hunt'&&(w.chase+=dt)>q.tire){w.st='rest';w.restUntil=tn+W_REST;w.calmUntil=w.restUntil+W_CALM;w.grab=0;w.tgt=wardenLeave();w.path=bfsNext(Math.floor(w.x),Math.floor(w.y),Math.floor(w.tgt.x),Math.floor(w.tgt.y));w.repath=t+W_REST;wardenSend(t);return}
     if(w.st=='rest')w.st='wander';
     if(w.st=='wander'&&(!w.tgt||!w.path.length))w.tgt=randomFloor(),w.repath=0;
     if(w.st!='spot'&&t>w.repath){w.repath=t+(w.st=='hunt'?250:700);w.path=bfsNext(Math.floor(w.x),Math.floor(w.y),Math.floor(w.tgt.x),Math.floor(w.tgt.y))}
     // walk the path; on a hunt the last step goes straight at the player
-    const sp=(w.st=='spot'?0:w.st=='hunt'?W_HUNT:w.st=='seek'||calm?W_SEEK:W_WANDER)*dt;let n=w.path[0];
+    const sp=(w.st=='spot'?0:w.st=='hunt'?q.hunt:w.st=='seek'||calm?W_SEEK:W_WANDER)*dt;let n=w.path[0];
     if(w.st=='hunt'&&see&&(w.path.length<=1||wClear(w.x,w.y,see.x,see.y)))n={x:see.x,y:see.y};
     if(n&&sp){const dx=n.x-w.x,dy=n.y-w.y,d=Math.hypot(dx,dy);if(d<=sp){w.x=n.x;w.y=n.y;if(w.path[0]===n)w.path.shift()}else{w.x+=dx/d*sp;w.y+=dy/d*sp}if(d>.01)w.f=Math.atan2(-dx,-dy)}
     // catch: it has to keep hold for a moment, so someone still running away isn't taken by network delay
@@ -1174,7 +1226,7 @@ function init3D(){
   renderer.outputColorSpace=T.LinearSRGBColorSpace;renderer.setPixelRatio(1);
   const scene=new T.Scene();scene.background=new T.Color(0x030506);scene.fog=new T.Fog(0x05080a,2,14);
   const camera=new T.PerspectiveCamera(72,16/9,.05,30);camera.rotation.order='YXZ';scene.add(camera);
-  scene.add(new T.HemisphereLight(0x5a7488,0x2a2218,.95));
+  const hemi=new T.HemisphereLight(0x5a7488,0x2a2218,.95);scene.add(hemi);
   // my lantern: a light plus a little lantern model held in the lower right of the view
   const myLight=new T.PointLight(0xffb868,2.7,9,1.15);myLight.position.set(.25,-.25,-.3);camera.add(myLight);
   const held=new T.Group();held.scale.setScalar(.6);held.position.set(.34,-.36,-.62);camera.add(held);
@@ -1190,7 +1242,7 @@ function init3D(){
   const post=new T.ShaderMaterial({vertexShader:POST_VS,fragmentShader:POST_FS,uniforms:{tColor:{value:rt.texture},tDepth:{value:rt.depthTexture},res:{value:new T.Vector2(4,4)},time:{value:0},cn:{value:camera.near},cf:{value:camera.far},ghost:{value:0},fear:{value:0}},depthTest:false,depthWrite:false});
   const postScene=new T.Scene(),postCam=new T.OrthographicCamera(-1,1,1,-1,0,1);postScene.add(new T.Mesh(new T.PlaneGeometry(2,2),post));
   const glow=tex(32,paintGlow);
-  R3={T,gl,renderer,scene,camera,myLight,held,core,pLights,tLights,rt,post,postScene,postCam,glow,
+  R3={hemi,T,gl,renderer,scene,camera,myLight,held,core,pLights,tLights,rt,post,postScene,postCam,glow,
     tx:{floor:tex(32,paintFloor,1),wall:tex(32,paintWall,1),ceil:tex(32,paintCeil,1)},mats:{},world:null,root:null,av:{},lockObjs:{},callObjs:{},flames:[],size:''};
   size3D();
 }
@@ -1218,6 +1270,7 @@ function build3D(){
   const T=THREE;if(R3.root){R3.scene.remove(R3.root);R3.root.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
   const root=new T.Group();R3.root=root;R3.scene.add(root);R3.world=world;R3.lockObjs={};R3.flames=[];R3.callObjs={};
   Object.values(R3.av).forEach(a=>R3.scene.remove(a.g));R3.av={};if(R3.wd){R3.scene.remove(R3.wd.g);R3.wd=null}
+  const lk=world.look,tw=new T.Color(lk.wall),tf=new T.Color(lk.floor);R3.hemi.color.setHex(lk.sky);R3.hemi.intensity=lk.k;R3.scene.fog.far=lk.see;
   const S=world.stairs,isS=(x,y)=>x==S.x&&y==S.y;
   // floor tiles, wall blocks touching the floor, one ceiling sheet
   const floors=[],walls=[];
@@ -1226,10 +1279,10 @@ function build3D(){
   const m4=new T.Matrix4(),col=new T.Color();
   const fg=new T.PlaneGeometry(1,1);fg.rotateX(-Math.PI/2);
   const fl=new T.InstancedMesh(fg,new T.MeshLambertMaterial({map:R3.tx.floor}),floors.length);
-  floors.forEach(([x,y],i)=>{m4.makeRotationY((hash(x,y)%4)*Math.PI/2);m4.setPosition(x+.5,0,y+.5);fl.setMatrixAt(i,m4);col.setScalar(.8+(hash(y,x)%20)/50);fl.setColorAt(i,col)});root.add(fl);
+  floors.forEach(([x,y],i)=>{m4.makeRotationY((hash(x,y)%4)*Math.PI/2);m4.setPosition(x+.5,0,y+.5);fl.setMatrixAt(i,m4);col.setScalar(.8+(hash(y,x)%20)/50).multiply(tf);fl.setColorAt(i,col)});root.add(fl);
   const wg=new T.BoxGeometry(1,WALL_H,1),uv=wg.attributes.uv;for(let f of[0,1,4,5])for(let k=0;k<4;k++){const i=f*4+k;uv.setY(i,uv.getY(i)*2)}
   const wl=new T.InstancedMesh(wg,new T.MeshLambertMaterial({map:R3.tx.wall}),walls.length);
-  walls.forEach(([x,y],i)=>{m4.makeTranslation(x+.5,WALL_H/2,y+.5);wl.setMatrixAt(i,m4);col.setScalar(.75+(hash(x,y)%25)/60);wl.setColorAt(i,col)});root.add(wl);
+  walls.forEach(([x,y],i)=>{m4.makeTranslation(x+.5,WALL_H/2,y+.5);wl.setMatrixAt(i,m4);col.setScalar(.75+(hash(x,y)%25)/60).multiply(tw);wl.setColorAt(i,col)});root.add(wl);
   const cg=new T.PlaneGeometry(W,H);cg.rotateX(Math.PI/2);const ct=R3.tx.ceil.clone();ct.repeat.set(W,H);ct.needsUpdate=true;
   const ce=new T.Mesh(cg,new T.MeshLambertMaterial({map:ct}));ce.position.set(W/2,WALL_H,H/2);root.add(ce);
   // torches on the north wall of each chamber
@@ -1384,7 +1437,7 @@ function draw3D(t){
   if(!R3)init3D();size3D();if(R3.world!==world)build3D();
   const T=THREE,cam=R3.camera,tn=now(),sec=t/1000;
   // me: on the open stairs you sink into the stairwell
-  const S=world.stairs,onS=!world.practice&&solvedCount()>=NEED?Math.max(0,1-Math.hypot(me.x-S.x-.5,me.y-S.y-.5)/.7):0;
+  const S=world.stairs,onS=!world.practice&&solvedCount()>=LV().need?Math.max(0,1-Math.hypot(me.x-S.x-.5,me.y-S.y-.5)/.7):0;
   cam.position.set(me.x,EYE+Math.sin(view.bob)*.025-onS*.5,me.y);cam.rotation.set(view.pitch,view.yaw,0);
   R3.held.position.set(.3+Math.sin(view.bob/2)*.01,-.3+Math.abs(Math.cos(view.bob/2))*.008,-.6);
   zoom+=((zoomOn||keys.has('shift')?1:0)-zoom)*.2;const fov=72-34*zoom;if(Math.abs(cam.fov-fov)>.05){cam.fov=fov;cam.updateProjectionMatrix()}
@@ -1399,7 +1452,7 @@ function draw3D(t){
   order().forEach(id=>{if(id==uid)return;const o=other(id),a=avatar(id);if(!a)return;seen.add(id);if(!o||(dead(id)&&!gh)){a.g.visible=false;return}a.g.visible=true;
     const moved=a.lx==null?0:Math.hypot(o.x-a.lx,o.y-a.ly);a.lx=o.x;a.ly=o.y;if(moved>.002)a.ph+=moved*9;
     const tgt=POS[id]?.a;if(tgt!=null){let d=tgt-a.a;d=Math.atan2(Math.sin(d),Math.cos(d));a.a+=d*.2}
-    const sink=!world.practice&&solvedCount()>=NEED?Math.max(0,1-Math.hypot(o.x-S.x-.5,o.y-S.y-.5)/.7)*.5:0;
+    const sink=!world.practice&&solvedCount()>=LV().need?Math.max(0,1-Math.hypot(o.x-S.x-.5,o.y-S.y-.5)/.7)*.5:0;
     a.g.position.set(o.x,Math.abs(Math.sin(a.ph))*.03-sink,o.y);a.g.rotation.y=a.a;
     const talk=level(peers[id]?.an)>.03,k=(talk?1.35:1)*(1+.05*Math.sin(t/90+li));a.halo.scale.setScalar(k);
     a.lan.visible=!dead(id);const L=R3.pLights[li++];if(L){a.lan.getWorldPosition(L.position);L.intensity=dead(id)?0:1.6*k}});
@@ -1411,7 +1464,7 @@ function draw3D(t){
   // locks, tubes, stairs, callouts
   world.locks.forEach(l=>{buildLock(l);const o=R3.lockObjs[l.id];o.upd(t);o.parts.forEach(p=>{const k=p===AIM?1.16:1;p.s+=(k-p.s)*.3;p.g.scale.setScalar(p.s)})});
   world.tubes.forEach(tb=>{if(tb.mesh&&tb.meshOpen!==tubeOpen(tb))R3.world=null;tb.m.forEach(m=>{if(m.horn)m.horn.emissive.setHex(tubeOpen(tb)&&Math.hypot(me.x-m.x-.5,me.y-m.y-.5)<TUBE_R?0x7a5414:0)})});// rebuild next frame when rubble clears
-  const open=!world.practice&&solvedCount()>=NEED;R3.stairs.grate.visible=!open;R3.stairs.gl.visible=open;R3.stairs.gl.material.opacity=.6+.25*Math.sin(t/300);
+  const open=!world.practice&&solvedCount()>=LV().need;R3.stairs.grate.visible=!open;R3.stairs.gl.visible=open;R3.stairs.gl.material.opacity=.6+.25*Math.sin(t/300);
   const live=new Set();
   Object.entries(G.calls||{}).forEach(([k,c])=>{const age=(tn-c.t)/1000;if(age>12||age<0)return;live.add(k);const b=R3.callObjs[k]||(R3.callObjs[k]=callBeam(k,c));
     const a=age>9?1-(age-9)/3:1;b.m.material.opacity=.35*a*(.75+.25*Math.sin(age*6));b.s.material.opacity=a});
@@ -1424,7 +1477,7 @@ requestAnimationFrame(frame);
 setInterval(()=>{if(G&&G.started&&world&&!$('play').hidden)hud()},250);
 
 /* =============== debug hooks for automated tests =============== */
-window.__gen=gen;window.__reroll=reroll;window.__uc={prog,press:v=>act(v),aim:()=>AIM,scr(id,v){const p=R3.lockObjs[id].parts.find(p=>p.v===v),q=p.hit.getWorldPosition(new THREE.Vector3()).project(R3.camera),b=cv.getBoundingClientRect();return[b.left+(q.x+1)/2*b.width,b.top+(1-q.y)/2*b.height]},get me(){return me},get world(){return world},get G(){return G},peers,hearing,attach,W_host,get WD(){return WD},get stam(){return stam},free,setPos(x,y,a){me.x=x;me.y=y;if(a!=null)view.yaw=a},view};
+window.__ev=x=>eval(x);window.__gen=gen;window.__reroll=reroll;window.__uc={prog,press:v=>act(v),aim:()=>AIM,scr(id,v){const p=R3.lockObjs[id].parts.find(p=>p.v===v),q=p.hit.getWorldPosition(new THREE.Vector3()).project(R3.camera),b=cv.getBoundingClientRect();return[b.left+(q.x+1)/2*b.width,b.top+(1-q.y)/2*b.height]},get me(){return me},get world(){return world},get G(){return G},peers,hearing,attach,W_host,get WD(){return WD},get stam(){return stam},free,setPos(x,y,a){me.x=x;me.y=y;if(a!=null)view.yaw=a},view};
 
 show('home');
 }

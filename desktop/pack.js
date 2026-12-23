@@ -14,6 +14,7 @@ const fs=require('fs'),path=require('path');
     '3. Type your name and turn on your microphone.',
     '4. One person clicks "Create a room" and reads the 4-letter code to everyone. The others type it in and click Join.',
     '5. Voice runs inside the game, so mute your Discord call. Use headphones.','',
+    'Everyone needs the same version of the game to join each other. This is version '+require('./package.json').version+'.',
     'F11 switches full screen. E or Esc frees your mouse. The Quit button is on the first screen.',
     'If a friend\'s name says "no voice link", keep that person on Discord.',''].join('\r\n'));
   console.log(dir);

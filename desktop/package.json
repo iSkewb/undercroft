@@ -1,7 +1,7 @@
 {
   "name": "undercroft",
   "productName": "Undercroft",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A crypt where you can only hear who is near you.",
   "author": "Game Night",
   "private": true,
