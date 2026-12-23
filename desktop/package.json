@@ -1,0 +1,23 @@
+{
+  "name": "undercroft",
+  "productName": "Undercroft",
+  "version": "1.0.0",
+  "description": "A crypt where you can only hear who is near you.",
+  "author": "Game Night",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "bundle": "node bundle.js",
+    "start": "node bundle.js && electron .",
+    "pack": "node pack.js"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "@fontsource/grenze-gotisch": "5.3.1",
+    "@fontsource/im-fell-english": "5.3.1",
+    "@fontsource/rubik": "5.3.1",
+    "electron": "45.8.2",
+    "firebase": "10.12.2",
+    "three": "0.187.0"
+  }
+}

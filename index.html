@@ -229,6 +229,7 @@ details.plain{font-size:12px;color:#5a4a2c}details.plain summary{cursor:pointer}
       <button id="create" class="big">Create a room</button>
       <div class="row"><input id="joincode" maxlength="4" placeholder="Room code" style="text-transform:uppercase;flex:1"><button id="join" class="ghost">Join</button></div>
       <p id="homeerr" class="hint"></p>
+      <button id="quit" class="ghost" hidden>Quit game</button>
     </section>
     <section class="box">
       <h3>How it works</h3>
@@ -248,7 +249,7 @@ details.plain{font-size:12px;color:#5a4a2c}details.plain summary{cursor:pointer}
   <header class="row" style="justify-content:space-between"><h1>Undercroft</h1><button id="leave" class="ghost">Leave room</button></header>
   <div class="cols">
     <section class="box">
-      <div><p class="muted">Room code</p><div id="code" class="code"></div><p class="hint">Friends open this page and enter the code, or use <span id="link"></span></p></div>
+      <div><p class="muted">Room code</p><div id="code" class="code"></div><p id="invite" class="hint">Friends open this page and enter the code, or use <span id="link"></span></p></div>
       <ul id="players" class="plist"></ul>
       <p class="hint">In the lobby everyone hears everyone. Once the delve starts, distance matters. Use headphones so your mic doesn't pick up other players.</p>
       <div class="row"><button id="start" class="big">Start the delve</button><button id="practice" class="ghost">Practice room first</button></div>
@@ -317,6 +318,8 @@ const now=()=>Date.now()+clockOff;
 const ss=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);sessionStorage.setItem(k,v)}catch(e){return null}};
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 const uid=ss('uc2-uid')||(()=>{const u=Math.random().toString(36).slice(2,10);ss('uc2-uid',u);return u})();
+// set by the desktop app (desktop/preload.js); undefined on the website
+const APP=window.UNDERCROFT_APP;
 const nonce=Math.random().toString(36).slice(2,8);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
@@ -525,7 +528,7 @@ $('micbtn').onclick=async()=>{
   try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
     micAn=actx.createAnalyser();micAn.fftSize=512;actx.createMediaStreamSource(mic).connect(micAn);
     $('micbtn').textContent='Microphone on';$('micbtn').disabled=true;$('micnote').textContent='Talk and watch the bar move. Mute your Discord call while you play.';
-  }catch(e){$('micnote').textContent='The browser blocked the microphone. Allow it in the address bar, or join without one.'}
+  }catch(e){$('micnote').textContent=APP?'No microphone found. Plug one in, or turn on Settings > Privacy > Microphone > "Let desktop apps access your microphone" in Windows, then try again.':'The browser blocked the microphone. Allow it in the address bar, or join without one.'}
 };
 const peers={},firstTry={};
 const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}]};
@@ -600,6 +603,7 @@ const clang=()=>{tone(140,.7,'square',.12,.5);tone(97,.9,'sawtooth',.08,.6)};
 const chime=()=>[0,.12,.24].forEach((d,i)=>setTimeout(()=>tone(660*[1,1.25,1.5][i],1.4,'sine',.1),d*1000));
 
 /* =============== home =============== */
+if(APP){$('quit').hidden=false;$('quit').onclick=()=>APP.quit();$('invite').textContent='Friends open Undercroft on their computer and type in this code. F11 switches full screen.'}
 $('name').value=ls('uc2-name')||'';
 const hashCode=(location.hash||'').slice(1).toUpperCase();if(hashCode.length==4)$('joincode').value=hashCode;
 const myName=()=>{const n=$('name').value.trim()||'Delver';ls('uc2-name',n);return n};
@@ -659,7 +663,7 @@ function toast(t){const d=document.createElement('div');d.className='toast';d.in
 
 /* =============== lobby =============== */
 function renderLobby(){
-  show('lobby');$('code').textContent=code;$('link').textContent=location.href.split('#')[0]+'#'+code;
+  show('lobby');$('code').textContent=code;if(!APP)$('link').textContent=location.href.split('#')[0]+'#'+code;
   $('players').innerHTML=order().map(id=>{const p=names()[id],pe=peers[id];
     const st=id==uid?(mic?'you':'you, no mic'):!p.mic?'no mic':pe&&pe.state=='connected'?'voice connected':'voice connecting…';
     return `<li><span class="dot" data-talk="${id}" style="--hc:${p.c}"></span>${esc(p.n)}${id==G.host?' <span class="hint">(host)</span>':''}<small data-st="${id}">${st}</small></li>`}).join('');
